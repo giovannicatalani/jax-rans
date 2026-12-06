@@ -1,0 +1,1615 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Compressible Euler, Navier-Stokes and SA RANS on structured grids in JAX, 2D and 3D">
+      
+      
+      
+        <link rel="canonical" href="https://giovannicatalani.github.io/jax-rans/guide/">
+      
+      
+        <link rel="prev" href="../case-setup/">
+      
+      
+        <link rel="next" href="../outputs/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Running cases - JAX-RANS</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#running-cases" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="JAX-RANS" class="md-header__button md-logo" aria-label="JAX-RANS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            JAX-RANS
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Running cases
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/giovannicatalani/jax-rans" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    giovannicatalani/jax-rans
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="JAX-RANS" class="md-nav__button md-logo" aria-label="JAX-RANS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    JAX-RANS
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/giovannicatalani/jax-rans" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    giovannicatalani/jax-rans
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../case-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setting up a case
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running cases
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-three-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three commands
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The three commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#options-of-every-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Options of every command
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#jaxrans-mesh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        jaxrans mesh
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#jaxrans-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        jaxrans run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#jaxrans-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        jaxrans sweep
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ctrl-c-and-exit-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ctrl-C and exit status
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-run-prints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a run prints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-run-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a run stops
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sweeps-polars-and-mach-sweeps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sweeps: polars and Mach sweeps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-runs-use-the-gpus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How runs use the GPUs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From Python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../outputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../good-practice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Good practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Geometry and grids
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Geometry and grids
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../own-airfoil/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own airfoil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-element airfoil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wing-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A 3D wing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../swept/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A swept wing section (2.5D)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../boundary-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boundary conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../case_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gradients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Derivatives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../theory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equations and method
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install-troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Developers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-three-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three commands
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The three commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#options-of-every-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Options of every command
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#jaxrans-mesh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        jaxrans mesh
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#jaxrans-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        jaxrans run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#jaxrans-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        jaxrans sweep
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ctrl-c-and-exit-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ctrl-C and exit status
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-run-prints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a run prints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-run-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a run stops
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sweeps-polars-and-mach-sweeps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sweeps: polars and Mach sweeps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-runs-use-the-gpus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How runs use the GPUs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From Python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="running-cases">Running cases<a class="headerlink" href="#running-cases" title="Permanent link">&para;</a></h1>
+<p>A case is a directory with two files:</p>
+<ul>
+<li><code>case.json</code>: the problem (grid, freestream, gas, turbulence model, boundary conditions);</li>
+<li><code>numerical.json</code>: the method (flux, limiter, solver, iterations).</li>
+</ul>
+<p><a href="../case-setup/">Setting up a case</a> explains both; every key is in the
+<a href="../case_reference/">case reference</a>.</p>
+<h2 id="the-three-commands">The three commands<a class="headerlink" href="#the-three-commands" title="Permanent link">&para;</a></h2>
+<pre><code class="language-bash">jaxrans mesh  CASE [options]     # build the grid, report it, write grid.cgns; no solve
+jaxrans run   CASE [options]     # solve one case
+jaxrans sweep CASE [options]     # solve many angles and Mach numbers
+</code></pre>
+<p><code>CASE</code> is the case directory (the one holding <code>case.json</code> and
+<code>numerical.json</code>). <code>jaxrans CASE</code> is short for <code>jaxrans run CASE</code>.
+<code>jaxrans COMMAND --help</code> prints the options below.</p>
+<h3 id="options-of-every-command">Options of every command<a class="headerlink" href="#options-of-every-command" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>option</th>
+<th>value</th>
+<th>default</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--set</code></td>
+<td><code>FILE.SECTION.KEY=VALUE</code></td>
+<td>none</td>
+<td>Changes one key of the case files for this run only; the files on disk are untouched, the changed values are saved in <code>summary.json</code>. <code>FILE</code> is <code>case</code> or <code>numerical</code>. <code>VALUE</code> is read as JSON (<code>12</code>, <code>1e-6</code>, <code>null</code>, <code>[0.25, 0]</code>, <code>true</code>), else as text (<code>van_albada</code>). Repeat it to change several keys. Example: <code>--set case.freestream.alpha_deg=12 --set numerical.convergence.max_iters=8000</code></td>
+</tr>
+<tr>
+<td><code>--out</code></td>
+<td>a directory</td>
+<td><code>&lt;case&gt;/results/&lt;case_name&gt;</code> (<code>&lt;case_name&gt;_sweep</code> for a sweep)</td>
+<td>Where the results go; created if missing. Files already there are overwritten. The default root is the case's <code>general.save_path</code></td>
+</tr>
+<tr>
+<td><code>--tecplot</code></td>
+<td></td>
+<td>off</td>
+<td>Also writes the volume as a native Tecplot file: <code>volume.dat</code> next to <code>volume.cgns</code> (<code>grid.dat</code> for <code>mesh</code>; every point of a sweep). An ASCII file several times larger than the CGNS one; ask for it when you plot in Tecplot (see <a href="../outputs/#opening-the-files">Outputs</a>)</td>
+</tr>
+<tr>
+<td><code>-h</code>, <code>--help</code></td>
+<td></td>
+<td></td>
+<td>Prints the options and stops</td>
+</tr>
+</tbody>
+</table>
+<h3 id="jaxrans-mesh"><code>jaxrans mesh</code><a class="headerlink" href="#jaxrans-mesh" title="Permanent link">&para;</a></h3>
+<p>Only the options above. Builds the grid exactly as a run would, prints the
+flow in physical units, every patch with its condition and face count, each
+body's extent, the grid quality and warnings (including the estimated <code>y+</code>),
+and writes <code>grid.cgns</code> with the quality fields per cell. It solves nothing.</p>
+<h3 id="jaxrans-run"><code>jaxrans run</code><a class="headerlink" href="#jaxrans-run" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>option</th>
+<th>value</th>
+<th>default</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--restart</code></td>
+<td>a result directory</td>
+<td>none (start from the freestream)</td>
+<td>Starts from a written result (its <code>volume.cgns</code>) instead of the freestream: to add iterations to a run that hit <code>max_iters</code> (raise <code>max_iters</code> with <code>--set</code>), or to start nearby conditions (another angle or Mach number, via <code>--set</code>) from an old solution. The result must be on the same grid; grid sequencing is skipped</td>
+</tr>
+<tr>
+<td><code>--devices</code></td>
+<td>a number N</td>
+<td>1</td>
+<td>Splits this one case over N GPUs, in slabs along the grid's first index: for grids too large or too slow for one GPU. The first grid index (ghost cells included) must divide by N</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td></td>
+<td>off</td>
+<td>No line per block while iterating; the header and the final summary are still printed, and <code>log.txt</code> and <code>history.csv</code> are still written</td>
+</tr>
+</tbody>
+</table>
+<p>Example: <code>jaxrans run examples/rae2822_transonic_sa --restart examples/rae2822_transonic_sa/results/rae2822_transonic_sa --set numerical.convergence.max_iters=4000 --out results/rae_more</code></p>
+<h3 id="jaxrans-sweep"><code>jaxrans sweep</code><a class="headerlink" href="#jaxrans-sweep" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>option</th>
+<th>value</th>
+<th>default</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--alpha</code></td>
+<td><code>START STOP STEP</code> (degrees)</td>
+<td>the case's <code>alpha_deg</code> only</td>
+<td>The angles START, START+STEP, ... up to STOP included. A negative STEP sweeps down (<code>--alpha 10 -2 -1</code>). A negative START is fine (<code>--alpha -2 10 1</code>)</td>
+</tr>
+<tr>
+<td><code>--mach</code></td>
+<td>one or more Mach numbers</td>
+<td>the case's <code>mach</code> only</td>
+<td>The Mach numbers, in the order given (<code>--mach 0.70 0.72 0.74</code>)</td>
+</tr>
+<tr>
+<td><code>--cold</code></td>
+<td></td>
+<td>off</td>
+<td>Every point starts from the freestream instead of the previous point's solution. Each point then forms its own chain, so the points can run side by side</td>
+</tr>
+<tr>
+<td><code>--split</code></td>
+<td>a number N</td>
+<td>1</td>
+<td>Cuts each chain into N shorter chains that run side by side: more points at once, fewer started from a neighbour. Pays only when one case leaves the GPU partly idle (small grids)</td>
+</tr>
+<tr>
+<td><code>--devices</code></td>
+<td>a number N</td>
+<td>all visible GPUs, at most one per chain</td>
+<td>How many GPUs the chains are spread over</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td></td>
+<td>off</td>
+<td>No line per block and point while iterating; the final table is still printed</td>
+</tr>
+</tbody>
+</table>
+<p>How <code>--alpha</code> and <code>--mach</code> combine into chains (points in a chain run one
+after another, each starting from the previous one's solution; chains run
+side by side):</p>
+<table>
+<thead>
+<tr>
+<th>given</th>
+<th>chains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--alpha</code> only</td>
+<td>one chain: the angles at the case's Mach number</td>
+</tr>
+<tr>
+<td><code>--mach</code> only</td>
+<td>one chain: the Mach numbers at the case's angle</td>
+</tr>
+<tr>
+<td>both, several angles</td>
+<td>one alpha chain per Mach number</td>
+</tr>
+<tr>
+<td><code>--cold</code></td>
+<td>every point a chain of its own</td>
+</tr>
+</tbody>
+</table>
+<p>Example: <code>jaxrans sweep examples/rae2822_transonic_sa --alpha -2 6 1 --mach 0.70 0.73 --out results/rae_polars</code>
+(two polars of nine angles, side by side).</p>
+<h3 id="ctrl-c-and-exit-status">Ctrl-C and exit status<a class="headerlink" href="#ctrl-c-and-exit-status" title="Permanent link">&para;</a></h3>
+<p>Ctrl-C stops a run cleanly: it still writes its result folder, with the exit
+reason <code>interrupted</code>, so you can look at it and <code>--restart</code> from it. An
+interrupted sweep writes nothing.</p>
+<p>The command returns 0 when every run converged or settled, 1 when one did
+not, 2 for an input error (the message names the key), 130 when
+interrupted.</p>
+<p>Always run <code>jaxrans mesh</code> on a new case first: it prints the patches and
+their conditions, the bodies, the grid quality, the estimated <code>y+</code>, and any
+input that looks wrong.</p>
+<h2 id="what-a-run-prints">What a run prints<a class="headerlink" href="#what-a-run-prints" title="Permanent link">&para;</a></h2>
+<p>The header says what is about to be solved: the flow (with the Reynolds
+number, temperature and velocity in physical units), the grid and its
+quality, the method, and warnings. Then one line per block of iterations:</p>
+<pre><code>    iter    res rho orders    res max      at x         y      CFL         CL         CD         CM   time s
+     380  6.868e-07   2.15  8.737e-06    0.5208    0.2339      907  +0.718568  +0.012406  -0.087753     31.4
+</code></pre>
+<p>(<code>examples/rae2822_transonic_sa</code> on a V100, which settles after 760
+iterations: the largest residual sits in the supersonic region over the
+upper surface, by the shock.)</p>
+<table>
+<thead>
+<tr>
+<th>column</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>res rho</code></td>
+<td>L2 norm of the density residual (what convergence is judged on)</td>
+</tr>
+<tr>
+<td><code>orders</code></td>
+<td>how far it has fallen from its peak, in powers of ten</td>
+</tr>
+<tr>
+<td><code>res max</code>, <code>at x y</code></td>
+<td>the largest residual of any cell, and where it is: it shows where the solution is still changing (a shock, a trailing edge, a bad cell). It is each cell's net flux, not divided by the cell's size, so early in a run a large cell far out can hold it</td>
+</tr>
+<tr>
+<td><code>CFL</code></td>
+<td>the pseudo-time step; it grows while the solver succeeds</td>
+</tr>
+<tr>
+<td><code>CL</code>, <code>CD</code>, <code>CM</code></td>
+<td>the force coefficients now</td>
+</tr>
+</tbody>
+</table>
+<p>A sweep prints the same lines, each starting with its point (<code>M0.7290_a+2.00</code>).
+Everything printed also goes to <code>log.txt</code>, and every iteration to
+<code>history.csv</code> (<a href="../outputs/">outputs</a>).</p>
+<h2 id="when-a-run-stops">When a run stops<a class="headerlink" href="#when-a-run-stops" title="Permanent link">&para;</a></h2>
+<p>At the first of:</p>
+<table>
+<thead>
+<tr>
+<th>exit</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>converged</code></td>
+<td>the density residual fell by a factor <code>convergence.tol</code> (default 1e-12) from its peak</td>
+</tr>
+<tr>
+<td><code>settled</code></td>
+<td>CL, CD and CM each varied by less than <code>convergence.forces_tol</code> (1e-4) over the last quarter of the run, and the residual is at least <code>convergence.settle_orders</code> (2) orders below its peak</td>
+</tr>
+<tr>
+<td><code>max_iters</code></td>
+<td><code>convergence.max_iters</code> reached</td>
+</tr>
+<tr>
+<td><code>stalled</code></td>
+<td>a whole block of iterations changed nothing (every step rejected)</td>
+</tr>
+<tr>
+<td><code>non_finite</code></td>
+<td>the solution blew up</td>
+</tr>
+<tr>
+<td><code>interrupted</code></td>
+<td>Ctrl-C (the result is still written)</td>
+</tr>
+</tbody>
+</table>
+<p><a href="../good-practice/">Good practice</a> says how to judge a run.</p>
+<p><strong>Grid sequencing.</strong> <code>"convergence": {"grid_sequencing": 1}</code> solves first on
+the grid with every other node, then starts the case's grid from that
+solution. On generated C-grids it was 1.6 to 2.4 times faster with the same
+forces; if a case does not settle with it, run without. Not for high-lift
+sections (<a href="../good-practice/#2-the-numerics">why</a>). Every block's cell
+counts must be even: some grids read from files (JAXA's 30P30N) are refused.</p>
+<h2 id="sweeps-polars-and-mach-sweeps">Sweeps: polars and Mach sweeps<a class="headerlink" href="#sweeps-polars-and-mach-sweeps" title="Permanent link">&para;</a></h2>
+<pre><code class="language-bash">jaxrans sweep examples/rae2822_transonic_sa --alpha -1 4 1                 # a polar
+jaxrans sweep examples/rae2822_transonic_sa --mach 0.70 0.72 0.74          # a Mach sweep
+jaxrans sweep examples/rae2822_transonic_sa --alpha -1 4 1 --mach 0.70 0.73
+</code></pre>
+<p>The points form <strong>chains</strong>: one in alpha (in the order given; a negative
+step sweeps down), one in Mach for a single angle, or one alpha chain per
+Mach number. Each point starts from the previous point's solution
+(continuation), which saves about a third of the iterations on attached
+flow. A point that fails is not used to start the next one. Each point stops
+by the same tests as a single run.</p>
+<p>Several chains run side by side on the GPU(s) (<a href="#how-runs-use-the-gpus">below</a>).</p>
+<p>Near separation, the solution reached can depend on where a point starts:
+compare the last points with <code>--cold</code>. Transonic polars past about 4 degrees
+may need a larger linear solver (<code>krylov_subspace</code> 30, <code>krylov_restarts</code> 3;
+see <a href="../good-practice/">good practice</a>).</p>
+<p>The sweep writes <code>sweep.csv</code> (a row per point) and a result folder per point
+(<a href="../outputs/">outputs</a>).</p>
+<h2 id="how-runs-use-the-gpus">How runs use the GPUs<a class="headerlink" href="#how-runs-use-the-gpus" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>command</th>
+<th>GPUs</th>
+<th>what runs at the same time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>jaxrans run CASE</code></td>
+<td>1</td>
+<td>one case</td>
+</tr>
+<tr>
+<td><code>jaxrans run CASE --devices 4</code></td>
+<td>4</td>
+<td>one case, its grid cut into 4 slabs along its first index, one per GPU</td>
+</tr>
+<tr>
+<td><code>jaxrans sweep</code> with <strong>one</strong> chain (a polar at one Mach number)</td>
+<td>1</td>
+<td>one point at a time: each angle starts from the previous one's solution</td>
+</tr>
+<tr>
+<td><code>jaxrans sweep</code> with <strong>several</strong> chains (several Mach numbers, <code>--split N</code>, or <code>--cold</code>)</td>
+<td>up to all visible, at most one per chain</td>
+<td>the chains, batched in one compiled program; inside a chain, one point after another</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>One case on several GPUs</strong> is for grids too large or too slow for one.
+  The first grid index (ghost cells included) must divide by the number of
+  devices. On four V100s the ONERA M6 (1.08 million cells) ran 1.8 times
+  faster than on one.</li>
+<li><strong>Batching chains</strong> pays when one case does not fill a GPU (small 2D
+  grids): several chains cost less than the same points one by one. A 2D
+  grid of 20 to 50 thousand cells already keeps a GPU busy, so there a long
+  polar is fastest as one chain, and <code>--split</code> mostly trades continuation
+  for nothing.</li>
+<li>Choose the GPUs with <code>CUDA_VISIBLE_DEVICES</code>, e.g.
+  <code>CUDA_VISIBLE_DEVICES=0,1 jaxrans sweep ...</code>.</li>
+</ul>
+<h2 id="from-python">From Python<a class="headerlink" href="#from-python" title="Permanent link">&para;</a></h2>
+<pre><code class="language-python">from jaxrans import RunLog, load_case, run
+
+case = load_case(&quot;examples/naca0012_sa&quot;, overrides=(&quot;case.freestream.alpha_deg=12&quot;,))
+result = run(case, log=RunLog())          # RunLog() prints; leave it out for silence
+result.write(&quot;results/naca0012_a12&quot;)
+print(result.forces.cl, result.forces.cd, result.history.reason)
+</code></pre>
+<pre><code class="language-python">from jaxrans.sweep import Point, run_sweep
+
+sweep = run_sweep(case, [[Point(a, 0.15) for a in (0, 4, 8, 12)]])
+sweep.write(&quot;results/naca0012_polar&quot;)
+</code></pre>
+<p><code>run(case, grid, initial=previous.U)</code> starts a run from a solution on the
+same grid; <code>jaxrans.io.results.read_state(RESULT_DIR, grid, gamma)</code> reads one
+from a result folder.</p>
+<h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
+<p>The <a href="https://github.com/giovannicatalani/jax-rans/tree/main/examples">examples</a>
+cover Euler, laminar and RANS, sharp and blunt trailing edges, swept
+sections, multi-element airfoils and a 3D wing; their README lists the flow
+and grid of each, and which grids must be downloaded.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
