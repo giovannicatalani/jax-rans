@@ -129,6 +129,25 @@ def read_surface(path: str | Path) -> dict[str, np.ndarray]:
     return {name: np.concatenate([t[name] for t in tables]) for name in tables[0]}
 
 
+def restart_peak(directory: str | Path) -> float:
+    """The residual peak a result's run reached (``summary.json``
+    ``convergence.residual_peak``), 0 if absent or of another norm than the
+    one runs measure now (results written before it: their peak would not
+    compare)."""
+    import json
+
+    from ..simulation import RESIDUAL_NORM
+
+    try:
+        convergence = json.loads((Path(directory) / SUMMARY).read_text()).get("convergence", {})
+    except (FileNotFoundError, ValueError):
+        return 0.0
+    if convergence.get("residual_norm") != RESIDUAL_NORM:
+        return 0.0
+    peak = float(convergence.get("residual_peak") or 0.0)
+    return peak if np.isfinite(peak) and peak > 0.0 else 0.0
+
+
 def load_result(directory: str | Path) -> SavedResult:
     directory = Path(directory)
     return SavedResult(directory, json.loads((directory / SUMMARY).read_text()),

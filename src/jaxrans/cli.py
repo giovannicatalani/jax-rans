@@ -189,18 +189,21 @@ def _run(args, case, grid, out: Path, console) -> int:
     if devices is not None and len(devices) < args.devices:
         print(f"error: --devices {args.devices}, but only {len(devices)} device(s) visible", file=sys.stderr)
         return 2
-    initial = None
+    initial, peak = None, 0.0
     if args.restart is not None:
-        from .io.results import read_state
+        from .io.results import read_state, restart_peak
 
         try:
             initial = read_state(args.restart, grid, case.flow.gamma)
         except (FileNotFoundError, KeyError, ValueError) as error:
             print(f"error: --restart: {error}", file=sys.stderr)
             return 2
-        print(f"restart  from {args.restart}", file=console)
+        peak = restart_peak(args.restart)
+        print(f"restart  from {args.restart}" + (f", residual peak {peak:.3e}" if peak else
+                                                ", no residual peak of this norm there: judged from its own"),
+              file=console)
     result = run(case, grid, RunLog(out, console=None if args.quiet else console), devices=devices,
-                 initial=initial)
+                 initial=initial, peak=peak)
     result.write(out, tecplot=args.tecplot)
     for k, level in enumerate(result.levels):
         print(f"level {len(result.levels) - k}: {level['cells']} cells, {level['exit_reason']} after "

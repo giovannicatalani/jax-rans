@@ -82,3 +82,15 @@ def test_ctrl_c_stops_with_the_last_completed_block() -> None:
                                    on_block=on_block)
     assert history.reason == ExitReason.INTERRUPTED
     assert history.n_iters == 30 and abs(float(state) - 0.999 ** 30) < 1e-14
+
+
+def test_a_restart_is_judged_against_the_peak_it_continues_from() -> None:
+    # A restart starts low (1e-4 here); its own peak would ask for 6 more
+    # orders, the source run's peak (1.0) only for 2.
+    _, own = run_to_steady(decay(0.5), jnp.asarray(1e-4), max_iters=1000, tol=1e-6, block_iters=10)
+    _, continued = run_to_steady(decay(0.5), jnp.asarray(1e-4), max_iters=1000, tol=1e-6, block_iters=10,
+                                 peak=1.0)
+    assert own.converged and continued.converged
+    assert continued.n_iters < own.n_iters
+    assert continued.peak == 1.0 and own.peak == 0.5e-4
+    assert continued.orders_dropped >= 6.0                # counted from 1.0, as the source run would

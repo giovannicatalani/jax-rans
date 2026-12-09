@@ -60,17 +60,23 @@ class ConvergenceHistory:
         """Case ``k`` of a batch, as a single run's history."""
         monitors = None if self.monitors is None else Monitors(*(m[:, k] for m in self.monitors))
         return ConvergenceHistory(self.residual[:, k], self.case_reasons[k], self.n_iters,
-                                  self.seconds, self.first_block_seconds, monitors=monitors)
+                                  self.seconds, self.first_block_seconds, monitors=monitors,
+                                  start_peak=self.start_peak)
 
     @property
     def converged(self) -> bool:
         return self.reason == ExitReason.CONVERGED
 
+    start_peak: float = 0.0
+    """The reference the run continued from (a restart's: its source run's peak)."""
+
     @property
     def peak(self) -> float:
-        """Largest finite residual over the run: the convergence reference."""
+        """Largest finite residual over the run, or the peak it continued
+        from if larger: the convergence reference."""
         finite = self.residual[np.isfinite(self.residual)]
-        return float(finite.max()) if finite.size else float("nan")
+        own = float(finite.max()) if finite.size else float("nan")
+        return max(own, self.start_peak) if np.isfinite(own) else (self.start_peak or float("nan"))
 
     @property
     def orders_dropped(self) -> float:
@@ -137,6 +143,7 @@ def run_to_steady(
     finite_check: Callable[[Any], Array] | None = None,
     devices: Sequence | None = None,
     slabs: Sequence | None = None,
+    peak: float = 0.0,
 ) -> tuple[Any, ConvergenceHistory]:
     """Iterate until the residual is ``tol`` times its running **peak**, per case.
 
@@ -149,7 +156,9 @@ def run_to_steady(
     taken. ``finite_check(state)`` is an optional device-side health test.
     ``devices`` split a batch of cases, ``slabs`` one case (the step's own,
     ``numerics/slabs.py``). Ctrl-C stops the run as ``INTERRUPTED`` with the
-    state of the last completed block.
+    state of the last completed block. ``peak``, the reference a run
+    continues from (a restart: the peak of the run it restarts), starts the
+    running peak instead of 0.
     """
     shardings = slab_shardings(state, slabs) if slabs else None
     if shardings is not None:
@@ -163,7 +172,7 @@ def run_to_steady(
 
     blocks: list[np.ndarray] = []
     reports: list[Monitors] = []
-    peak = reasons = None
+    start_peak, peak, reasons = float(peak), None, None
     started = time.perf_counter()
     first_block = float("nan")
     interrupted = False
@@ -183,7 +192,7 @@ def run_to_steady(
 
             columns = block_residual.reshape(block_residual.shape[0], -1)   # (block, n_cases)
             if peak is None:
-                peak = np.zeros(columns.shape[1])
+                peak = np.full(columns.shape[1], start_peak)
                 reasons = np.full(columns.shape[1], ExitReason.MAX_ITERS, dtype=object)
             finite = np.where(np.isfinite(columns), columns, 0.0)
             peak = np.maximum(peak, finite.max(axis=0))
@@ -225,4 +234,5 @@ def run_to_steady(
         first_block_seconds=first_block,
         case_reasons=tuple(reasons) if residual.ndim > 1 else (),
         monitors=Monitors(*(np.concatenate(m) for m in zip(*reports))) if reports else None,
+        start_peak=start_peak,
     )
