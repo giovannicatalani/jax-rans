@@ -235,9 +235,24 @@ class ResidualOperator:
         return self.grid.components
 
     def norm(self, residual: Array, variable: int = RHO) -> Array:
-        """Volume-weighted L2 norm of one component over the block cells."""
-        weight = jnp.where(self.atlas.interior, self.grid.volume, 0.0)
-        return jnp.sqrt(jnp.sum(weight * residual[variable] ** 2) / jnp.sum(weight))
+        """Volume-weighted L2 norm of the **rate** ``R / V`` (the pseudo-time
+        derivative, ``dU/dt = -R/V``) of one component over the interior cells:
+
+            ||R||  =  sqrt( sum_c V_c (R_c / V_c)^2 / sum_c V_c )  =  sqrt( sum_c R_c^2 / V_c / sum_c V_c ).
+
+        ``R`` is a flux sum and scales with the cell volume: weighting ``R``
+        itself by ``V`` counted a cell ~``V^3`` and left the far field alone in
+        the norm (0.99998 of it from the outer half of a wing grid's layers,
+        whose volumes span 1e11), blind to the cells by the wall."""
+        interior = self.atlas.interior
+        volume = jnp.where(interior, self.grid.volume, 1.0)
+        squares = jnp.where(interior, residual[variable] ** 2 / volume, 0.0)
+        return jnp.sqrt(jnp.sum(squares) / jnp.sum(jnp.where(interior, self.grid.volume, 0.0)))
+
+    def rate(self, residual: Array, variable: int = RHO) -> Array:
+        """``|R / V|`` of one component on the canvas, -1 outside the interior."""
+        interior = self.atlas.interior
+        return jnp.where(interior, jnp.abs(residual[variable]) / jnp.where(interior, self.grid.volume, 1.0), -1.0)
 
     def wave_speeds(self, U: Array):
         return face_wave_speeds(U, self.atlas, self.gamma, self.viscosity, self.model)

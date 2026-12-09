@@ -150,8 +150,8 @@ airfoil: slat 0, main 1, flap 2).
 | `Iteration` | counts on across grid-sequencing levels |
 | `Level` | grid-sequencing level: 0 is the case's grid, `k` is `2^k` times coarser |
 | `Time_s` | seconds since the start (interpolated inside a block of iterations) |
-| `Res_<equation>` | L2 norm of each equation's residual, volume-weighted |
-| `Res_Max`, `Res_Max_X/Y/Z` | the largest density residual of any cell, and where |
+| `Res_<equation>` | each equation's residual rate (net flux / cell volume, the pseudo-time derivative): its volume-weighted L2 norm |
+| `Res_Max`, `Res_Max_X/Y/Z` | the largest density residual rate of any cell, and where |
 | `CFL` | the pseudo-time step's CFL number |
 | `Linear_Reduction` | how far the linear solve reduced its residual (implicit solver; smaller is better) |
 | `Relaxation` | the fraction of the Newton update taken (1 is a full step) |

@@ -40,9 +40,11 @@ def residual_of(out: Any) -> Any:
 
 def report(operator, residual: Array, norm: Array, cfl: Array, linear: Array,
            relaxation: Array) -> Monitors:
-    """``Monitors`` of one step from its residual (forces left NaN)."""
+    """``Monitors`` of one step from its residual (forces left NaN); the
+    largest density residual is the largest rate ``|R / V|`` (the norm's
+    measure, ``ResidualOperator.norm``), and where it is."""
     nan = jnp.full((), jnp.nan, residual.dtype)
-    density = jnp.where(operator.atlas.interior, jnp.abs(residual[RHO]), -1.0).ravel()
+    density = operator.rate(residual, RHO).ravel()
     cell = jnp.argmax(density)
     return Monitors(
         residual=norm,

@@ -5,8 +5,9 @@ sweep. The console shows one line per block of iterations; ``history.csv``
 holds one row per iteration and is appended block by block while the run
 goes, so ``tail -f``, a spreadsheet or a plotting script can follow it.
 
-``history.csv`` columns (residuals are volume-weighted L2 norms over the
-cells, nondimensional; ``Res_Max`` the largest density residual, at the cell
+``history.csv`` columns (residuals are volume-weighted L2 norms of the rate
+``R / V`` over the cells, ``numerics/residual.py`` ``ResidualOperator.norm``,
+nondimensional; ``Res_Max`` the largest density rate ``|R / V|``, at the cell
 centre ``Res_Max_X/Y[/Z]``):
 
     Iteration, Level, Time_s, Res_<equation> ..., Res_Max, Res_Max_X, Res_Max_Y[, Res_Max_Z],
