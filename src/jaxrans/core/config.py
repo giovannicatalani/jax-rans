@@ -157,6 +157,11 @@ class NumericsConfig:
         return np.dtype("float64")
 
 
+RELAXATIONS = ("global", "cell")
+"""How ``max_relative_update`` bounds a step (solvers/implicit.py ``relax``):
+one factor for every cell, or one per cell."""
+
+
 @dataclass(frozen=True)
 class ImplicitConfig:
     """Pseudo-transient Newton-Krylov settings (solvers/implicit.py; meanings in
@@ -174,8 +179,11 @@ class ImplicitConfig:
     krylov_restarts: int = 2
     krylov_success: float = 0.5
     max_relative_update: float | None = None
+    relaxation: str = "cell"
 
     def __post_init__(self) -> None:
+        if self.relaxation not in RELAXATIONS:
+            raise ValueError(f"relaxation must be one of {RELAXATIONS}, got {self.relaxation!r}")
         if not self.cfl > 0.0:
             raise ValueError(f"cfl must be positive, got {self.cfl}")
         if self.cfl_max < self.cfl:

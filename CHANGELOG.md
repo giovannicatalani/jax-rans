@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- **The residual norm measures the rate R / V.** `Res_<equation>`, the
+  console's `res rho` and the convergence tests (`tol`, `settle_orders`) use
+  the volume-weighted L2 norm of each cell's net flux divided by its volume
+  (the pseudo-time derivative); `res max` and `Res_Max_X/Y/Z` the largest
+  such rate. Before, the net flux itself was weighted by the volume: a cell
+  counted ~V^3 in terms of its rate, and on a wing grid (volumes spanning
+  1e11) the far field made up 99.998% of the norm, blind to the wall cells.
+  Residual values and orders differ from earlier runs and documentation
+  excerpts; forces at convergence do not.
+- **A restart is judged against the run it continues.** `summary.json`
+  records `convergence.residual_peak` (and `residual_norm`); `jaxrans run
+  --restart` starts the running peak there, so `tol` and `settle_orders`
+  count from the source run's peak. Before, a restart started from its own,
+  already low residual and could not settle (a 1.39M-cell wing ran 1800
+  steps with flat forces).
+- **The step bound is per cell** (`implicit.relaxation`, default `cell`;
+  `global` keeps the old behaviour): `max_relative_update` bounds each
+  cell's update by its own factor instead of one factor set by the worst
+  cell, and the CFL keeps growing while at most 0.1% of the cells are
+  bounded. A few cells (a wing tip's trailing edge) no longer hold every
+  other cell's step and the CFL back. Same converged forces; measured with
+  bound 0.2: CRM 450k settled in 1840 steps (global: stalled at 1.2 orders
+  after 6000); SuperWing 467k in 800 (global: unsettled at 4000); ONERA M6
+  135k in 480 (1560); NACA 0012 and RAE 2822 identical forces, as many or
+  fewer steps. Not a fix for flows that do not settle (30P30N).
+
 Breaking: the output files, the command line and the temperature keys changed.
 
 - **Outputs for ParaView and Tecplot.** A result folder holds `volume.cgns`

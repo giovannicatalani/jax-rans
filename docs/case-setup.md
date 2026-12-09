@@ -126,7 +126,7 @@ RANS:
 |---|---|---|
 | `convective_fluxes` | `limiter` | `none` for subsonic viscous flow, `van_albada` with a shock and a boundary layer, `minmod` for Euler with shocks |
 | `time_integration` | `solver` | rarely: `implicit` is the default for viscous cases, `explicit` for inviscid ones |
-| `implicit` | `max_relative_update` | 0.2 for RANS at incidence: limits how much a step may change the flow, preventing blow-ups at the start |
+| `implicit` | `max_relative_update` | 0.2 for RANS at incidence: limits how much a step may change the flow, preventing blow-ups at the start. Each cell is limited on its own (`relaxation`: `cell`, the default), so a few difficult cells do not slow the others |
 | `implicit` | `krylov_subspace`, `krylov_restarts` | 30 and 3 for transonic polars past about 4 degrees, where the default stalls; slower elsewhere |
 | `convergence` | `grid_sequencing` | 1: solve first on a grid with half the nodes each way; 1.6 to 2.4 times faster on generated C-grids. If a case does not settle with it, run without. Not for high-lift sections |
 | `convergence` | `max_iters`, `tol` | iteration budget; residual drop at which a run is converged |

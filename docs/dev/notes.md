@@ -29,6 +29,34 @@ each choice, grouped by module.
   physical domain. On TMR NACA 0012 at 15 deg, 449x129, accepted steps built
   an odd-even checkerboard in nu~ and rho within 600 steps, after which every
   step was rejected; bounding the relative change (0.2) cured it.
+- **The bound is per cell (Dec 2026).** One global factor let a handful of
+  cells set every cell's step and freeze the CFL (it grows only on a full
+  step): CRM 450k at 1.2 orders after 6000 steps (omega 0.04 every step, nu~
+  checkerboard in ten tip-TE cells), SuperWing 467k at CFL ~30 and omega
+  0.03-0.12 for 4000 steps, a 1.39M wing with its CFL collapsing to ~1.
+  `relaxation: cell` scales each cell by min(1, f / its relative change),
+  judges the linear solve unscaled, and lets the CFL grow while <= 0.1% of
+  the interior cells are bounded (`implicit.CELL_SHARE`). Same fixed point.
+  Bound 0.2, same cases: CRM settled in 1840 steps (CL 0.502870, CD
+  0.022494; unbounded 2840, 0.502866 / 0.022494); SuperWing 467k 800
+  (CD 0.013431; unbounded restart 0.013430); 1.39M settled in 1240 steps,
+  33 min on an A100 (CL 0.219173, CD 0.012519; global: 5000 steps with the
+  CFL collapsing to ~1, then a 3000-step Krylov restart to 0.219127 /
+  0.012521, ~3.5 h; 1.45 s/step against 0.79 then, node load not checked); M6 135k 480 (global 1560, CD
+  0.022996 vs 0.022988); NACA 0012 260/720/1340 (global 300/720/1500), RAE
+  2822 780 (760), forces identical. 30P30N on JAXA's fine grid does not
+  settle either way (CL swings 0.13-0.19): the flow, not the bound. Next if
+  needed: a per-cell CFL (FUN3D HANIM, DLR TAU/CODA) instead of scaling
+  after the solve.
+- **The residual norm is of the rate R/V (Dec 2026).** `sqrt(sum V R^2 /
+  sum V)` with R the flux sum counted a cell ~V^3 in its rate; on a wing grid
+  (volumes 1e-9 to 5e2) 0.99998 of the norm came from the outer half of the
+  layers, and `res max` sat at the far field. Now `sqrt(sum R^2/V / sum V)`
+  and `res max` is the largest |R|/V. Forces unchanged (NACA 0012, RAE 2822,
+  flat plate identical to 4-5 digits); the SER ramp reads the norm, so step
+  counts move a little (NACA 0012 300/720/1500 vs 440/880/1580 before).
+  Restarts start from `summary.json` `convergence.residual_peak` (same norm
+  only), so a restart can settle.
 
 ## solvers/driver.py
 

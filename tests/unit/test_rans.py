@@ -211,3 +211,30 @@ def test_vorticity_has_a_finite_derivative_where_it_vanishes(dim) -> None:
     assert np.array_equal(np.asarray(tangent), np.zeros(5))
     g = jnp.asarray(np.random.default_rng(1).standard_normal((dim, dim, 5)))
     assert bool(jnp.all(jnp.isfinite(jax.jvp(vorticity_magnitude, (g,), (jnp.ones_like(g),))[1])))
+
+
+def test_cell_relaxation_bounds_only_the_cells_that_need_it() -> None:
+    """One cell with a wild update: per-cell relaxation bounds it to the
+    fraction and leaves every other cell's update whole (the global factor
+    would shrink them all), and reports the share of bounded cells."""
+    from jaxrans.solvers.implicit import change_ratio, relax, relax_cells
+
+    grid, fl = o_grid(), flow()
+    op = make_residual(atlas_of(grid, 2, True), fl, NumericsConfig(limiter="none"))
+    U = initial_state(op).U
+    interior = op.atlas.interior
+    dU = 1e-3 * jnp.abs(U)                                   # small everywhere: 0.1% changes
+    cell = tuple(int(i) for i in np.argwhere(np.asarray(interior))[len(np.argwhere(np.asarray(interior))) // 2])
+    dU = dU.at[(slice(None),) + cell].set(3.0 * jnp.abs(U[(slice(None),) + cell]))   # one wild cell
+    per_cell, smallest, bounded = relax_cells(dU, U, fl.gamma, 0.2, interior)
+    ratio = np.asarray(change_ratio(per_cell, U, fl.gamma))
+    assert ratio[cell] <= 0.2 + 1e-12
+    others = np.asarray(interior).copy()
+    others[cell] = False
+    assert np.array_equal(np.asarray(per_cell)[:, others], np.asarray(dU)[:, others])
+    assert 0.0 < float(smallest) < 1.0
+    assert float(bounded) == 1.0 / int(np.sum(np.asarray(interior)))
+    _, omega = relax(dU, U, fl.gamma, 0.2)                   # the global factor: everyone shrinks
+    assert float(omega) == float(smallest)
+    whole, one, none = relax_cells(dU, U, fl.gamma, None, interior)
+    assert whole is dU and float(one) == 1.0 and float(none) == 0.0

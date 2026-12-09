@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core import constants
-from ..core.config import TURBULENCE_MODELS, ImplicitConfig, NumericsConfig
+from ..core.config import RELAXATIONS, TURBULENCE_MODELS, ImplicitConfig, NumericsConfig
 from ..mesh.assemble import FORMATS
 from ..mesh.block import CONDITION_KINDS
 from ..mesh.generate import Spacing
@@ -196,6 +196,9 @@ NUMERICAL: dict[str, tuple[Key, ...]] = {
         Key("krylov_success", "number", _I.krylov_success, "linear residual reduction for the CFL to grow"),
         Key("max_relative_update", "number|null", _I.max_relative_update, "bound on a step's relative change "
             "of density, pressure and nu~ (0.2 for SA at incidence)"),
+        Key("relaxation", "string", _I.relaxation, "how `max_relative_update` bounds a step: `cell`, each cell "
+            "by its own factor, the CFL still growing while at most 0.1% of the cells are bounded; `global`, "
+            "every cell by the worst cell's factor (before Dec 2026)", choices=RELAXATIONS),
     ),
     "convergence": (
         Key("max_iters", "integer", _N.max_iters, "iteration ceiling"),

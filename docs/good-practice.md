@@ -134,6 +134,7 @@ settle with any setting, and its lift depended on the settings.)
 | lift wanders slowly, largest residual at the shock or in a separated region | probably unsteady flow | compare with `--cold`; treat the case as not converged |
 | largest residual at the trailing edge | trailing edge poorly resolved, or a bad cell there | check `Growth` and `AspectRatio` there in `grid.cgns`; more `cells_wake`, smaller `trailing_edge_spacing` |
 | `stalled` | every step rejected: the state left the physical range | `"implicit": {"max_relative_update": 0.2, "cfl": 5}` |
+| CFL stuck low, `Relaxation` small every step (`history.csv`) | a few cells limit the step | keep `"relaxation": "cell"` (the default); `global` makes the worst cell set every cell's step |
 | `non_finite` | the solution blew up | as above; check the grid for folded or very skewed cells |
 | CFL stays low, `Linear_Reduction` near 1 (`history.csv`) | the linear solve does not converge | `"implicit": {"krylov_subspace": 30, "krylov_restarts": 3}` |
 | transonic points at high incidence hit `max_iters` | linear solve too weak | as above |

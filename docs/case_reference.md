@@ -125,6 +125,7 @@ One entry per patch of the grid, `"<patch>": {"type": ..., "model": ...}`; a pat
 | `krylov_restarts` | integer | `2` | GMRES restarts |
 | `krylov_success` | number | `0.5` | linear residual reduction for the CFL to grow |
 | `max_relative_update` | number or null | `null` | bound on a step's relative change of density, pressure and nu~ (0.2 for SA at incidence) |
+| `relaxation` | string | `cell` | how `max_relative_update` bounds a step: `cell`, each cell by its own factor, the CFL still growing while at most 0.1% of the cells are bounded; `global`, every cell by the worst cell's factor (before Dec 2026); one of `global`, `cell` |
 
 ### `convergence`
 
