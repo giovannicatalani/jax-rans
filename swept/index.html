@@ -1,0 +1,1486 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Compressible Euler, Navier-Stokes and SA RANS on structured grids in JAX, 2D and 3D">
+      
+      
+      
+        <link rel="canonical" href="https://giovannicatalani.github.io/jax-rans/swept/">
+      
+      
+        <link rel="prev" href="../wing-3d/">
+      
+      
+        <link rel="next" href="../boundary-conditions/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>A swept wing section (2.5D) - JAX-RANS</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#a-swept-wing-section-25d" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="JAX-RANS" class="md-header__button md-logo" aria-label="JAX-RANS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            JAX-RANS
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              A swept wing section (2.5D)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/giovannicatalani/jax-rans" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    giovannicatalani/jax-rans
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="JAX-RANS" class="md-nav__button md-logo" aria-label="JAX-RANS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    JAX-RANS
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/giovannicatalani/jax-rans" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    giovannicatalani/jax-rans
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../case-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setting up a case
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../outputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../good-practice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Good practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Geometry and grids
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Geometry and grids
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../own-airfoil/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own airfoil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-element airfoil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wing-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A 3D wing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A swept wing section (2.5D)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A swept wing section (2.5D)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-a-worked-case-a-wing-station-from-a-streamwise-cut" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. A worked case: a wing station from a streamwise cut
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. A worked case: a wing station from a streamwise cut">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-case-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The case files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-solver-does-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the solver does with it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#choosing-the-incidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing the incidence
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-inputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The inputs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-grid-and-numerics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Grid and numerics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-the-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. The results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-the-repository-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. The repository example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-what-was-checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. What was checked
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-sweeps-restarts-derivatives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Sweeps, restarts, derivatives
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../boundary-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boundary conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../case_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gradients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Derivatives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../theory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Equations and method
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install-troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Developers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-a-worked-case-a-wing-station-from-a-streamwise-cut" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. A worked case: a wing station from a streamwise cut
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. A worked case: a wing station from a streamwise cut">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-case-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The case files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-solver-does-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the solver does with it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#choosing-the-incidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing the incidence
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-the-inputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The inputs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-grid-and-numerics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Grid and numerics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-the-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. The results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-the-repository-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. The repository example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-what-was-checked" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. What was checked
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-sweeps-restarts-derivatives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Sweeps, restarts, derivatives
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="a-swept-wing-section-25d">A swept wing section (2.5D)<a class="headerlink" href="#a-swept-wing-section-25d" title="Permanent link">&para;</a></h1>
+<p>One station of a swept wing, computed as an <strong>infinite swept wing</strong>: the
+section is the same all along the sweep line, so nothing varies along it.
+The grid is an ordinary 2D grid; the flow has three velocity components, and
+the boundary layer carries the spanwise flow (crossflow, spanwise skin
+friction). It does not capture taper, the root or the tip: it suits a
+station well inside the span of a moderately tapered wing.</p>
+<h2 id="1-a-worked-case-a-wing-station-from-a-streamwise-cut">1. A worked case: a wing station from a streamwise cut<a class="headerlink" href="#1-a-worked-case-a-wing-station-from-a-streamwise-cut" title="Permanent link">&para;</a></h2>
+<p>A transport wing flies at <strong>Mach 0.78</strong>, its quarter-chord line swept
+<strong>25 degrees</strong>. You cut a station <strong>parallel to the flight direction</strong> (a
+streamwise section, as wings are usually defined); its streamwise chord is
+<strong>4 m</strong>, the aircraft cruises at <strong>11,000 m</strong>.</p>
+<h3 id="the-case-files">The case files<a class="headerlink" href="#the-case-files" title="Permanent link">&para;</a></h3>
+<pre><code class="language-json">{
+    &quot;general&quot;:    {&quot;case_name&quot;: &quot;wing_station&quot;},
+    &quot;domain&quot;:     {&quot;grid&quot;: &quot;c_grid&quot;, &quot;airfoil&quot;: &quot;my_section.dat&quot;,
+                   &quot;cells_airfoil&quot;: 256, &quot;cells_wake&quot;: 64, &quot;cells_normal&quot;: 96, &quot;wall_spacing&quot;: 1.25e-6},
+    &quot;freestream&quot;: {&quot;mach&quot;: 0.78, &quot;alpha_deg&quot;: 2.0, &quot;sweep_deg&quot;: 25.0,
+                   &quot;altitude_m&quot;: 11000, &quot;length_unit_m&quot;: 4.0},
+    &quot;turbulence&quot;: {&quot;model&quot;: &quot;sa_noft2&quot;}
+}
+</code></pre>
+<pre><code class="language-json">{
+    &quot;convective_fluxes&quot;: {&quot;limiter&quot;: &quot;van_albada&quot;},
+    &quot;implicit&quot;:          {&quot;max_relative_update&quot;: 0.2},
+    &quot;convergence&quot;:       {&quot;max_iters&quot;: 8000, &quot;grid_sequencing&quot;: 1}
+}
+</code></pre>
+<ul>
+<li><code>my_section.dat</code> is the streamwise cut, as is: it is scaled to a
+  streamwise chord of 1. No <code>section</code> key: the default, <code>streamwise</code>, says
+  the coordinates are streamwise.</li>
+<li><code>mach</code> and <code>alpha_deg</code> are the <strong>flight values</strong>: the Mach number of the
+  whole velocity and the angle of attack measured streamwise. Do not
+  decompose them yourself.</li>
+<li>The Reynolds number is computed from the standard atmosphere and
+  Sutherland's law (T 216.65 K, p 22,632 Pa, V 230 m/s): <strong>Re 2.36e7 on the
+  4 m streamwise chord</strong> (section 2 explains which Reynolds number this is).</li>
+<li><code>wall_spacing</code> 1.25e-6 puts the first cell at <code>y+</code> about 1 at that
+  Reynolds number: <code>jaxrans mesh</code> estimates it and suggests a value.</li>
+</ul>
+<pre><code class="language-bash">jaxrans mesh wing_station      # the freestream in physical units, the grid, y+
+jaxrans run  wing_station
+</code></pre>
+<h3 id="what-the-solver-does-with-it">What the solver does with it<a class="headerlink" href="#what-the-solver-does-with-it" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>The section normal to the sweep line.</strong> The grid is generated round the
+   streamwise section, then every <code>x</code> is multiplied by <code>cos 25 = 0.906</code>: the
+   thickness stays, the chord shrinks, so a 12 % streamwise section is 13.2 %
+   thick normal to the sweep line. The flow is solved on that compressed
+   grid.</li>
+<li>
+<p><strong>The freestream split.</strong> In the grid's frame (<code>x</code> along the normal
+   chord, <code>y</code> up, <code>z</code> along the sweep line):</p>
+<p>V = M (cos(alpha) cos(sweep),  sin(alpha),  cos(alpha) sin(sweep))</p>
+</li>
+</ol>
+<p>At Mach 0.78 and 2 degrees the section sees an <strong>in-plane flow at Mach
+   0.707 and 2.21 degrees</strong> (the header prints the in-plane Mach number),
+   plus a uniform spanwise flow at Mach 0.33 along the sweep line. The
+   in-plane Mach number is what sweep buys: the shock is that of Mach 0.707,
+   not 0.78.
+3. <strong>The solution.</strong> The 3D equations with every derivative along <code>z</code> zero:
+   the spanwise momentum is a fifth unknown, so the boundary layer develops
+   its crossflow.
+4. <strong>The results, back in the flight frame</strong>: the force coefficients of the
+   streamwise section, and the wall pressure at streamwise positions
+   (section 4).</p>
+<h3 id="choosing-the-incidence">Choosing the incidence<a class="headerlink" href="#choosing-the-incidence" title="Permanent link">&para;</a></h3>
+<p>A station of a real wing does not see the aircraft's angle of attack: twist
+and the downwash of the rest of the wing change it. Take the station's
+effective incidence from a lifting-line or vortex-lattice model of the
+planform, or run a small polar and pick the angle that gives the section
+lift you expect there:</p>
+<pre><code class="language-bash">jaxrans sweep wing_station --alpha 0 4 0.5
+</code></pre>
+<h2 id="2-the-inputs">2. The inputs<a class="headerlink" href="#2-the-inputs" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>freestream.sweep_deg</code></td>
+<td>the sweep angle, degrees; any 2D case becomes 2.5D with it. <code>0</code> runs the 2.5D path without sweep (the 2D solution, a zero spanwise velocity)</td>
+</tr>
+<tr>
+<td><code>freestream.mach</code></td>
+<td>the Mach number of the <strong>whole</strong> freestream velocity</td>
+</tr>
+<tr>
+<td><code>freestream.alpha_deg</code></td>
+<td>the incidence <strong>in the streamwise plane</strong></td>
+</tr>
+<tr>
+<td><code>domain.section</code></td>
+<td>which section the coordinates (or grid file) are: <code>streamwise</code> (default) or <code>normal</code> to the sweep line</td>
+</tr>
+<tr>
+<td><code>domain.reference_length</code>, <code>domain.moment_centre</code></td>
+<td>in streamwise units, as for the wing (default 1 and the quarter chord)</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>section</code>.</strong> <code>streamwise</code>: the solver scales <code>x</code> by <code>cos(sweep)</code> to get the
+normal section. <code>normal</code>: the coordinates are used as given, for a section
+already defined normal to the sweep line (some swept-wing theory and test
+cases are).</p>
+<p><strong>The Reynolds number.</strong> Give the flight Reynolds number <strong>as it is
+usually quoted: on the streamwise chord and the full flight speed</strong>,
+<code>Re = rho V c / mu</code>. <strong>Do not divide it by <code>cos(sweep)</code></strong>: the solver applies
+the sweep itself. Per unit length of the grid, as always: with a streamwise
+chord of 1 it is the streamwise-chord Reynolds number. Three ways, as for
+any case (<a href="../case-setup/">setting up a case</a>):</p>
+<table>
+<thead>
+<tr>
+<th>you know</th>
+<th>give</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the Reynolds number</td>
+<td><code>"reynolds": 2.36e7, "temperature_K": 216.65</code></td>
+</tr>
+<tr>
+<td>the altitude</td>
+<td><code>"altitude_m": 11000, "length_unit_m": 4.0</code> (the streamwise chord in m)</td>
+</tr>
+<tr>
+<td>pressure and temperature</td>
+<td><code>"pressure_Pa": 22632, "temperature_K": 216.65, "length_unit_m": 4.0</code></td>
+</tr>
+</tbody>
+</table>
+<p>Give the temperature with <code>reynolds</code>: it sets the viscosity law, and the
+default (288.15 K) is wrong at cruise altitude.</p>
+<p>The only conversion: a Reynolds number defined <strong>on the normal section</strong>
+(the chord normal to the sweep line and the velocity normal to it) is
+<code>Re_normal = Re cos^2(sweep)</code>; give <code>reynolds = Re_normal / cos^2(sweep)</code>
+(divide by 0.821 at 25 degrees). If you are not sure, yours is the
+streamwise one.</p>
+<p><strong>The far field</strong> needs the Mach number in the plane of the grid,
+<code>M sqrt(cos^2(alpha) cos^2(sweep) + sin^2(alpha))</code>, below 1: a supersonic
+flight Mach number over a subsonic leading edge is accepted. Both far-field
+models (<code>freestream</code>, <code>point_vortex</code>) work.</p>
+<h2 id="3-grid-and-numerics">3. Grid and numerics<a class="headerlink" href="#3-grid-and-numerics" title="Permanent link">&para;</a></h2>
+<p>As for a 2D airfoil (<a href="../own-airfoil/">your own airfoil</a>,
+<a href="../good-practice/">good practice</a>), with two points:</p>
+<ul>
+<li>The grid is generated on the <strong>streamwise</strong> section, with <code>cells_airfoil</code>,
+  <code>wall_spacing</code> and the other spacings as you give them (in streamwise
+  chords), then compressed along <code>x</code> by <code>cos(sweep)</code>: spacings along the
+  chord shrink by that factor, those across it (the wall spacing over most
+  of the airfoil) do not. <code>jaxrans mesh</code> reports the compressed grid.</li>
+<li>The <code>y+</code> estimate uses the Reynolds number above; check the real one in
+  <code>surface.dat</code> (<code>YPlus</code>) after the run.</li>
+</ul>
+<p><strong>Measured</strong> (SA, Re 3e7, M 0.843 at 30 degrees of sweep, every case from
+the freestream): the RAE 2822, the VR-15 (closed and blunt) and a NACA 0012
+with a blunt trailing edge all settled, in 1400 to 7600 iterations; one level
+of <code>grid_sequencing</code> made the two slowest 1.4 and 1.7 times faster.</p>
+<h2 id="4-the-results">4. The results<a class="headerlink" href="#4-the-results" title="Permanent link">&para;</a></h2>
+<p>Everything is in the <strong>flight frame</strong> (<code>X</code> streamwise, <code>Y</code> up, <code>S</code> along the
+span), <strong>per unit span</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>output</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CL</code>, <code>CD</code></td>
+<td>lift normal to the freestream in the <code>X</code>-<code>Y</code> plane, drag along it, over the <strong>whole</strong> freestream dynamic pressure times <code>reference_length</code></td>
+</tr>
+<tr>
+<td><code>CM</code></td>
+<td>about <code>moment_centre</code>, in streamwise coordinates, nose-up positive (pressure only, as in 2D)</td>
+</tr>
+<tr>
+<td><code>CY</code></td>
+<td>the spanwise force: pressure acts normal to the swept generators, so it has a spanwise part, and friction adds to it</td>
+</tr>
+<tr>
+<td><code>surface.dat</code></td>
+<td><code>X</code> in the normal section, <code>X_Streamwise</code> (<code>x / cos(sweep)</code>, the station's streamwise position), <code>CoefPressure</code>, <code>CoefFriction</code> along the chord and <code>CoefFrictionZ</code> along the sweep line, all over the whole dynamic pressure</td>
+</tr>
+<tr>
+<td><code>volume.cgns</code></td>
+<td>the fields of the normal section, with <code>VelocityZ</code>, the spanwise velocity</td>
+</tr>
+</tbody>
+</table>
+<p>With a streamwise section of unit chord, <code>CL</code>, <code>CD</code> and <code>CM</code> are the wing's
+<strong>sectional coefficients</strong> at that station, and <code>CoefPressure</code> against
+<code>X_Streamwise</code> compares directly with a 3D wing's Cp at the station.</p>
+<p><strong>Do not compare them with the 2D coefficients of the normal section.</strong> By
+simple sweep theory, a streamwise section's lift coefficient is about
+<code>cos^2(sweep)</code> times the 2D one of the normal section at the in-plane Mach
+number and incidence: the same pressures, over a larger dynamic pressure.</p>
+<h2 id="5-the-repository-example">5. The repository example<a class="headerlink" href="#5-the-repository-example" title="Permanent link">&para;</a></h2>
+<p><code>examples/rae2822_swept_sa</code> takes the RAE 2822 as the section <strong>normal</strong> to
+a 30-degree sweep line (<code>"section": "normal"</code>), at Mach 0.842 and 2 degrees:
+the in-plane flow is then exactly the 2D AGARD case 6 (Mach 0.729, 2.31
+degrees), which makes it easy to check against 2D. On one V100:</p>
+<pre><code>flow     Mach 0.842, alpha 2 deg, sweep 30 deg (in-plane Mach 0.7293), sa_noft2
+         Re 6.5e+06 per grid unit (given), T 255.56 K, speed of sound 320.5 m/s, velocity 269.8 m/s
+...
+result   settled after 680 iterations, residual peak 2.570574e-04 -&gt; 1.947095e-08 (4.12 orders from peak)
+         CL = +0.615906   CD = +0.011509 (friction +0.006341)   CM = -0.110218   CY = +0.009316
+time     39.7 s, compile ~26.7 s, 19.09 ms/iteration
+</code></pre>
+<p>Here the unit chord is the normal one, so the coefficients are per unit
+normal chord: <code>CL</code> is about <code>cos(sweep)</code> times the 2D value, 0.721 x 0.866 =
+0.624 against 0.616 computed (viscous effects differ with the spanwise
+flow). For a wing defined by streamwise sections, use section 1 instead.</p>
+<h2 id="6-what-was-checked">6. What was checked<a class="headerlink" href="#6-what-was-checked" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Against the 3D operator on a periodic extrusion of the section: to 1e-11,
+  every model (Euler, laminar, SA, SA-QCR).</li>
+<li>Inviscid, converged and transonic, against the 2D solution at the in-plane
+  Mach number: to 4e-13.</li>
+<li>Unswept 2D and 3D results unchanged.</li>
+</ul>
+<h2 id="7-sweeps-restarts-derivatives">7. Sweeps, restarts, derivatives<a class="headerlink" href="#7-sweeps-restarts-derivatives" title="Permanent link">&para;</a></h2>
+<p>Polars and Mach sweeps (<code>jaxrans sweep</code>) and <code>--restart</code> work as in 2D, at a
+fixed sweep angle; the sweep angle itself is not swept. Derivatives
+(<code>jaxrans.sensitivity</code>) are in <code>alpha</code> and <code>mach</code>, at fixed sweep.</p>
+<h2 id="8-limits">8. Limits<a class="headerlink" href="#8-limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>An infinite wing: no taper, root or tip effects; the station's effective
+  incidence comes from you.</li>
+<li>Fully turbulent (SA, SA-QCR): no crossflow transition.</li>
+<li>2D grids only.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
