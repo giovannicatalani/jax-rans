@@ -106,7 +106,13 @@ def make_block(step: StepFunction, block_iters: int, devices: Sequence | None = 
         return lax.scan(lambda carry, _: step(carry), state, xs=None, length=block_iters)
 
     if shardings is not None:
-        return jax.jit(run_block, in_shardings=(shardings,), out_shardings=(shardings, None))
+        # The reports (a few numbers per step) replicated, explicitly: left to
+        # the compiler (None), a 3.7M-cell wing split over four A100s got one
+        # back with no sharding at all, and reading it failed (Dec 2026).
+        from jax.sharding import NamedSharding, PartitionSpec as P
+
+        mesh = jax.tree_util.tree_leaves(shardings)[0].mesh
+        return jax.jit(run_block, in_shardings=(shardings,), out_shardings=(shardings, NamedSharding(mesh, P())))
     if devices is None or len(devices) < 2:
         return jax.jit(run_block)
     from jax.experimental.shard_map import shard_map

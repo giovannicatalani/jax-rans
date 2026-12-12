@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A case split over several GPUs reads its monitors reliably.** The
+  per-step reports are now returned replicated on every device; before, the
+  compiler could leave one without a sharding on large grids (SuperWing L0,
+  3.7M cells, four A100s) and the run failed reading it after the first
+  block. Results unchanged.
 - **The residual norm measures the rate R / V.** `Res_<equation>`, the
   console's `res rho` and the convergence tests (`tol`, `settle_orders`) use
   the volume-weighted L2 norm of each cell's net flux divided by its volume

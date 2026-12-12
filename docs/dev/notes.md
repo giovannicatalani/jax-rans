@@ -48,6 +48,19 @@ each choice, grouped by module.
   settle either way (CL swings 0.13-0.19): the flow, not the bound. Next if
   needed: a per-cell CFL (FUN3D HANIM, DLR TAU/CODA) instead of scaling
   after the solve.
+- **Fine levels without sequencing: the grid's worst cells decide (Dec
+  2026).** SuperWing 0, cond. 3, cold start, bound 0.2. With the tip cap's
+  ring cells re-spaced along the rounded tip (wingmesher; largest growth
+  between neighbours 3.22 -> 2.12 on L1): L1 504k settled in 620 steps,
+  643 s (CL 0.219364, CD 0.013382) against 780, 664 s on the old 467k grid
+  (0.219599 / 0.013416), `res max` no longer pinned to one tip cell. L0 on
+  four A100s: the old 3.73M grid peaked at 3.7 orders, then one cell at the
+  tip trailing edge grew until the CFL fell from 568 to 0.5 and the run
+  stalled at 1200 steps (3.04 orders, CD 0.010986, wrong); the new 4.03M
+  grid settled in 2320 steps, 77 min (5.97 orders, CL 0.218627, CD
+  0.011757). Steps still grow with the grid (620 -> 2320), and on L0 the
+  CFL was at its cap of 1000 from step 400: most of them are the
+  defect-correction tail (~1.25 orders per 1000 steps), not the transient.
 - **The residual norm is of the rate R/V (Dec 2026).** `sqrt(sum V R^2 /
   sum V)` with R the flux sum counted a cell ~V^3 in its rate; on a wing grid
   (volumes 1e-9 to 5e2) 0.99998 of the norm came from the outer half of the
@@ -168,6 +181,12 @@ each choice, grouped by module.
 - **Only the case's own grid is split**; grid-sequencing levels are small and
   run on one device (with the default allocator device 0 then keeps their
   memory: `XLA_PYTHON_CLIENT_ALLOCATOR=platform` for a sequenced split run).
+- **The block's reports are replicated explicitly** (`out_shardings` of
+  `make_block`). Left to the compiler, the SuperWing L0 grid (3.7M cells,
+  four A100s) got a `Monitors` field back with no sharding at all and
+  reading it failed (`UnspecifiedValue ... is_fully_replicated`); the M6
+  135k and SuperWing L1 splits over two and four V100s had not. With
+  `P()` the same L0 case ran on four A100s, 1.7-1.9 s per step.
 
 ## mesh/coarsen.py
 
