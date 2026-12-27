@@ -179,7 +179,10 @@ def test_jacobian_products_carry_the_coupling(patch_atlas) -> None:
     atlas = patch_atlas
     operator = make_residual(atlas, FLOW, NumericsConfig(limiter="none"))
     x, y = jnp.asarray(atlas.grid.centres)
-    U = operator.initial_state() * jnp.where(atlas.interior, 1.0 + 0.02 * jnp.sin(x) * jnp.cos(y), 1.0)
+    # Each variable its own way: with one factor the velocity is uniform, its differences are round-off,
+    # and the fluxes sit on their kinks.
+    waves = jnp.stack([jnp.sin((1.0 + 0.3 * k) * x + k) * jnp.cos((1.2 - 0.2 * k) * y - k) for k in range(4)])
+    U = operator.initial_state() * jnp.where(atlas.interior, 1.0 + 0.02 * waves, 1.0)
     in_patch = np.zeros(atlas.shape, dtype=bool)
     in_patch[tuple(atlas.windows[1])] = True
     v = jnp.asarray(np.random.default_rng(1).normal(size=U.shape)) * (in_patch & atlas.interior)
@@ -345,6 +348,78 @@ def test_a_3d_body_between_symmetry_planes() -> None:
     got = np.asarray(bc.fill_fringe(jnp.where(atlas.interior, q, jnp.nan), atlas)).reshape(5, -1)
     low = atlas.fringe.cells[X[2].ravel()[atlas.fringe.cells] < 1.0]
     assert np.abs(got[:, low] - np.asarray(q).reshape(5, -1)[:, low]).max() < 1e-12
+
+
+def two_arcs(first: float, twist: float = 0.0):
+    """A cylinder's wall in two arcs of unlike spacing that overlap at both
+    ends, over a box: ``(atlas, wall distance of every canvas cell)``, the
+    first layer ``first`` high, the arcs turned by ``twist`` over the span."""
+    z, n, layers = np.linspace(0.0, 2.0, 9), 36, 28
+    low, high = 1.0 + 1e-6, 3.0
+    for _ in range(60):
+        g = 0.5 * (low + high)
+        low, high = (g, high) if first * (g**layers - 1.0) / (g - 1.0) < 1.1 else (low, g)
+    d = first * (g ** np.arange(layers + 1) - 1.0) / (g - 1.0)
+
+    def arc(start, stop, ni):
+        A, D, Z = np.meshgrid(np.radians(np.linspace(start, stop, ni + 1)), d, z, indexing="ij")
+        A = -(A + 0.5 * twist * Z)
+        return Grid.from_node_array(np.stack([(0.5 + D) * np.cos(A), (0.5 + D) * np.sin(A), Z]), box_sides(
+            (ni, layers, 8), i_min="overset", i_max="overset", j_min="wall", j_max="overset",
+            k_min="symmetry", k_max="symmetry"))
+
+    a = np.linspace(-3.0, 3.0, n + 1)
+    background = Grid.from_node_array(
+        np.stack(np.meshgrid(a, a, np.linspace(0.0, 2.0, 11), indexing="ij")),
+        box_sides((n, n, 10), k_min="symmetry", k_max="symmetry",
+                  **dict.fromkeys(("i_min", "i_max", "j_min", "j_max"), "farfield")))
+    names = {"farfield": "far_field", "overset": "overset", "wall": "no_slip_wall", "symmetry": "symmetry"}
+    atlas = build_atlas(assign_conditions(as_mesh((background, arc(-40, 220, 48), arc(180, 400, 34))), names))
+    height = np.full(atlas.shape, np.nan)
+    for block, window in zip(atlas.mesh[1:], atlas.windows[1:]):
+        x = np.asarray(block.nodes)[:, :, 0]
+        face = 0.25 * (x[:, :-1, :-1] + x[:, 1:, :-1] + x[:, :-1, 1:] + x[:, 1:, 1:])
+        height[tuple(window)] = np.linalg.norm(np.asarray(block.centres) - face[:, :, None], axis=0)
+    return atlas, height.ravel()
+
+
+def test_two_grids_describe_one_skin() -> None:
+    """No orphans, the counted faces cover the skin once, and no cell next to
+    the wall is served by the box."""
+    atlas, height = two_arcs(1e-2)
+    faces, weight = atlas.walls.faces.corners, atlas.walls.weight
+    area = 0.5 * np.linalg.norm(np.cross(faces[:, 2] - faces[:, 0], faces[:, 3] - faces[:, 1]), axis=1)
+    assert np.all((weight >= 0) & (weight <= 1)) and np.any(weight == 0)
+    assert abs((weight * area).sum() / (2.0 * np.pi * 0.5 * 2.0) - 1.0) < 5e-3
+    X = np.asarray(atlas.grid.centres).reshape(3, -1)
+    boxed = np.isnan(height)[atlas.fringe.donors].any(axis=0)
+    assert np.hypot(*X[:2, atlas.fringe.cells[boxed]]).min() > 0.8
+
+
+@pytest.mark.parametrize("twist", [0.0, 0.6])
+def test_donors_see_the_receivers_wall_distance(twist) -> None:
+    """The two walls differ by up to 30 times the first cell's height; still
+    a quantity linear in the wall distance is interpolated to a few percent."""
+    first = 1e-4
+    atlas, height = two_arcs(first, twist)
+    f = atlas.fringe
+    near = (height[f.cells] < 30.0 * first) & ~np.isnan(height[f.donors]).any(axis=0)
+    assert near.sum() > 100
+    sign = np.where(np.asarray(f.reversed), -1.0, 1.0)
+    seen = np.sum(f.weights * sign * height[f.donors], axis=0)[near] / height[f.cells[near]]
+    assert 0.95 < seen.min() and seen.max() < 1.05
+
+
+def test_an_orphan_takes_the_nearest_point_of_a_donor_beside_it() -> None:
+    """Points up to half a cell outside a donor get weights in [0, 1] that sum
+    to one, at its nearest corner or edge; further ones get none."""
+    box = np.array([[[0, 0], [0, 1], [1, 0], [1, 1]]], dtype=float)
+    points = np.array([[0.5, 0.5], [1.4, 0.5], [1.4, -0.4], [1.6, 0.5]])
+    assert list(containing(points, box)[0]) == [0]
+    who, _, w = containing(points, box, 0.5)
+    order = np.argsort(who)
+    assert list(who[order]) == [0, 1, 2]
+    assert np.allclose(w[order] @ box[0], [[0.5, 0.5], [1.0, 0.5], [1.0, 0.0]], atol=1e-12)
 
 
 def solve(n: int, fields):

@@ -61,12 +61,17 @@ class Fringe:
     """The interpolated cells of overset grids (mesh/overset.py): canvas cell
     ``cells[n]`` takes ``sum_k weights[k, n] q[donors[k, n]]``, ``(2^d, n)`` each.
     ``mirror (d, 2^d, n)``: the unit normal of the symmetry plane a donor is
-    seen reflected in, zero where it is not; None where none is."""
+    seen reflected in, zero where it is not; None where none is. ``reversed
+    (2^d, n)``: donors seen through a no-slip wall, velocity and scalars
+    negated; None where none is. ``beside``: how many cells lie a little
+    outside their donor and take the values at its nearest point."""
 
     cells: np.ndarray
     donors: np.ndarray
     weights: np.ndarray
     mirror: np.ndarray | None = None
+    reversed: np.ndarray | None = None
+    beside: int = 0
 
 
 @dataclass(frozen=True)
@@ -97,7 +102,8 @@ class Walls:
     index direction the face is normal to (0 = i, 1 = j, 2 = k); ``face``: its
     flat index in the canvas face array of its family; ``into_fluid``: ``+1``
     where the canvas area vector points into the fluid (``*_min`` walls),
-    ``-1`` otherwise.
+    ``-1`` otherwise. ``weight``: the share of each face that counts in the
+    forces, where overset grids describe one wall twice (None: all of it).
     """
 
     faces: WallFaces
@@ -105,6 +111,7 @@ class Walls:
     family: np.ndarray
     face: np.ndarray
     into_fluid: np.ndarray
+    weight: np.ndarray | None = None
 
 
 @dataclass(frozen=True)

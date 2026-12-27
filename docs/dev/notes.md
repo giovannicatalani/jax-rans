@@ -416,6 +416,10 @@ each choice, grouped by module.
   cut without orphans from one set of layers. Each layer must be about four
   background cells thick everywhere. What limits it is the main element's
   cove step: layers from 0.03 on fold there.
+- **At like thickness the body's own grid is solved** (`LIKE`). Decided by
+  the thinner cell alone, a C-grid cut into two overlapping parts of the same
+  resolution changed over right behind the trailing edge: laminar CL +14 %
+  (NACA 0012, M 0.5, 2 deg, Re 5000), -0.13 % with the preference.
 - **3D bodies** are found by the solid angle their wall turns round a point;
   a half model is closed by its image in the symmetry plane. ONERA M6, 189k
   near-body cells cut 0.3 off the wing over a background of 0.04: 819k cells
@@ -425,7 +429,43 @@ each choice, grouped by module.
   the cells behind it: a donor is then the cell reflected, its normal velocity
   negated (`Fringe.mirror`). Interpolation stays exact there for a normal
   velocity linear in the distance.
-- **Not there yet**: walls that overlap, several grid files in one case.
+- **Walls that overlap** (`mesh/sharedwalls.py`, 3D): several grids describe
+  one skin, as a wing, a fuselage and the collar between them. Cells of like
+  thickness there are chosen by their largest face, so whole lines off the wall
+  are kept or cut; a cell is looked for in the other grid from that grid's own
+  wall; forces count each piece of skin once (`Walls.weight`).
+- **Which wall, exactly, matters.** Cells see bilinear faces, not the two
+  triangles of each, and donors, interpolated between centres, see the surface
+  through the faces' centres. On a cylinder (radius 0.5, first cell 1e-4) donors
+  sought from the triangles gave a receiver up to 29 times its wall distance,
+  with nothing to show for it; from their own surface, within 2 %
+  (`test_donors_see_the_receivers_wall_distance`).
+- **Under a wing's root the walls turn half round** (`INSIDE`): the wing's own
+  wall is open there, so fuselage cells beneath it measure 0.49, not 1; in the
+  open it is 0. The limit is 1/4.
+- **A donor may not be far thicker than what it serves.** A far-field cell can
+  hold a whole fuselage between its corners, none of them inside: no hole is
+  cut, and it is a valid donor for cells on the wall. Beyond `COARSER` a cell is
+  solved itself; at a grid's edge, beyond `COARSEST`, it is an orphan. Without
+  this the workshop wing-body at every 4th node reported no orphans, with a
+  median donor to receiver volume ratio of 2300.
+- **Coarsening an overset grid by dropping nodes thins its overlaps.** The same
+  grid's orphans: 9814 of 30159 fringe cells at every 4th node, 13628 of 135028
+  at every 2nd, most of them within two cells of the neighbour's edge,
+  3848 of 605421 on the whole grid, and none after the two points above and the
+  next. Coarsen across no overlap instead, each grid its own way
+  (`validation/overset_wingbody.py --stride`), and keep the background as fine as
+  the outer cells of the layers it feeds.
+- **The last orphans take the nearest point of a donor beside them** (`BEYOND`,
+  half a cell): they lie in a solvable cell, but not between the centres of
+  solvable ones. 121 cells on the whole workshop grid, nearly all at one spot of
+  the wing tip; `describe` counts them.
+- **Checked in a flow**: laminar cylinder (M 0.2, Re 40), its wall in two
+  overlapping arcs against one ring: CD -0.07 % with a first cell of 0.01,
+  -0.53 % with 0.0005 (the ring's own CD differs by 2 % between the two).
+- **Inside or not is asked once per region**: neighbours nearer each other than
+  one of them is to a wall lie on the same side of it.
+- **Not there yet**: several grid files in one case.
 
 ## mesh/highlift.py, mesh/blocking.py (multi-element grids)
 

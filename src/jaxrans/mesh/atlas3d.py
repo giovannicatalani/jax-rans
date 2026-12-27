@@ -74,16 +74,23 @@ def _face_geometry(block: Grid, side: str):
     return normal, mid
 
 
+EVEN = 4
+"""The canvas of several 3D blocks is a multiple of this long, to be split over 2 or 4 devices."""
+
+
 def _pack_3d(tiles: list[tuple[int, int, int]]):
     """Origins of the tiles and the canvas shape: packed in the plane of two
     axes by ``atlas._pack``, as deep as the deepest along the third, for the
-    choice of depth axis giving the smallest canvas."""
+    choice of depth axis giving the smallest canvas. With several tiles the
+    first axis is rounded up to ``EVEN``: it is the one split over devices."""
     best = None
     for depth in range(3):
         a, b = (x for x in range(3) if x != depth)
         flat, (na, nb) = _pack([(t[a], t[b]) for t in tiles])
         shape = [0, 0, 0]
         shape[a], shape[b], shape[depth] = na, nb, max(t[depth] for t in tiles)
+        if len(tiles) > 1:
+            shape[0] = -(-shape[0] // EVEN) * EVEN
         if best is None or np.prod(shape) < np.prod(best[1]):
             origins = []
             for x, y in flat:

@@ -129,6 +129,8 @@ def force_coefficients(U: Array, atlas: Atlas, flow: FlowConditions,
     faces = atlas.walls.faces
     rho, velocity, _ = split(q, nv)
     speed = magnitude(velocity)
+    if atlas.walls.weight is not None:                                  # a wall two grids describe counts once
+        S, shear = S * atlas.walls.weight, shear * atlas.walls.weight
     pressure = -p * S                                                   # (d, n)
     load = pressure + shear
     mid, side = faces.mid, None

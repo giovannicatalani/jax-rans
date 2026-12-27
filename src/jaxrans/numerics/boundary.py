@@ -275,6 +275,10 @@ def fill_fringe(q: Array, atlas: Atlas) -> Array:
         rows = slice(1, 1 + normal.shape[0])
         along = jnp.sum(donors[rows] * normal, axis=0)
         donors = donors.at[rows].add(-2.0 * along * normal)
+    if atlas.fringe.reversed is not None:
+        dim = atlas.components
+        sign = jnp.where(jnp.asarray(atlas.fringe.reversed), -1.0, 1.0).astype(q.dtype)
+        donors = donors.at[1:1 + dim].multiply(sign).at[Rows(dim).n_flow:].multiply(sign)
     values = jnp.sum(jnp.asarray(atlas.fringe.weights, dtype=q.dtype) * donors, axis=1)
     return flat.at[:, atlas.fringe.cells].set(values).reshape(q.shape)
 
