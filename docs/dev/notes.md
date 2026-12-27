@@ -372,6 +372,29 @@ each choice, grouped by module.
   30P30N L1 ran 2.1x slower per step (chains of 190 cells instead of 66) for
   no convergence gain; only a block's own j-cut (the C-grid wake) is crossed.
 
+## mesh/overset.py (overset grids)
+
+- **The fringe is made of block cells, not ghosts.** Two layers of a grid's
+  own cells are interpolated, filled before the ghost stages: ghosts beside a
+  fringe, interface copies included, then follow with no special case, and a
+  solved cell's stencil is the same as anywhere else. The ghosts beyond an
+  `overset` side are inert.
+- **Coupling is implicit in the operator, explicit in the preconditioner.**
+  The interpolation is inside the residual, so its Jacobian-vector products
+  carry the other grid's change; the line chains stop at the fringe.
+  Manufactured solution, box and rotated patch against the box alone, Newton
+  steps to 1e-13: 135 / 126 (96^2 box), 289 / 254 (192^2), 642 / 509 (384^2).
+- **Primitives, weights in [0, 1]**: density and pressure stay positive.
+  Mass, momentum and energy are not conserved across the overlap. A fringe
+  cell without a donor (an orphan) is an error.
+- **Order.** Same case, box 48^2 to 384^2 (one H200 slice): L2 orders at the
+  last refinement 1.99, 2.13, 1.98, 1.98 (rho, u, v, p). The max error sits in
+  the solved row beside a fringe; its order between levels is 1.7 to 2.3, the
+  pressure's lowest (1.73, 1.79, 1.69; the box alone: 1.87, 1.95).
+- **Not there yet**: automatic hole cutting (`holes` are arrays given to
+  `build_atlas`), walls that overlap, grid sequencing and files for overset
+  grids.
+
 ## mesh/highlift.py, mesh/blocking.py (multi-element grids)
 
 Measured on the 30P30N's elements at 150 wall cells per chord (75.9k cells

@@ -65,6 +65,7 @@ class SlabAtlas(Atlas):
 def fill_ghosts(q: Array, atlas: SlabAtlas, conditions: bc.Conditions) -> Array:
     """``boundary.fill_ghosts``, gathering and writing only each stage's ghosts
     (its ``index`` is the identity elsewhere)."""
+    q = bc.fill_fringe(q, atlas)
     flat = q.reshape(q.shape[0], -1)
     n = flat.shape[1]
     for stage in atlas.stages:

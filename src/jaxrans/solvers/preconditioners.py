@@ -29,6 +29,7 @@ from ..core.linalg import factor_cyclic_reduction, solve_cyclic_reduction
 from ..core.state import RHO, Rows, dot
 from ..mesh.atlas import Atlas
 from ..numerics import turbulence
+from ..numerics.boundary import fill_fringe
 from ..numerics.slabs import SlabAtlas
 from ..numerics.residual import lower_upper, cell_wave_speed_sum, primitive_from_conservative
 from ..physics import euler, navier_stokes
@@ -246,7 +247,7 @@ def sa_chain_blocks(U: Array, lambdas: tuple[Array, ...], cfl: Array, atlas: Atl
     dim, nv = grid.dim, grid.components
     rows = Rows(nv)
     c, nu_inf = model.constants, model.nu_inf
-    q = primitive_from_conservative(U, gamma, nv)
+    q = fill_fringe(primitive_from_conservative(U, gamma, nv), atlas)
     q_faces = atlas.face_averages(q)
 
     def face_terms(qf, s, vol):

@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 
 BC_TYPES = {"no_slip_wall": "BCWallViscous", "slip_wall": "BCWallInviscid", "symmetry": "BCSymmetryPlane",
-            "far_field": "BCFarfield", "inflow_total": "BCInflowSubsonic", "outflow_static": "BCOutflowSubsonic"}
+            "far_field": "BCFarfield", "inflow_total": "BCInflowSubsonic", "outflow_static": "BCOutflowSubsonic",
+            "overset": "UserDefined"}
 """CGNS boundary types of the solver's boundary conditions (``mesh/block.py``)."""
 
 LIBRARY_VERSION = 3.4

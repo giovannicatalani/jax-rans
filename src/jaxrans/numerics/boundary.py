@@ -157,6 +157,12 @@ def outflow_static(q: Array, face: Face, c: Conditions) -> Array:
     return q.at[p].set(c.q_inf[p])
 
 
+def overset(q: Array, face: Face, c: Conditions) -> Array:
+    """The outer side of an overset grid: a copy of the cell, which is a
+    fringe cell. No solved cell reads it (mesh/overset.py)."""
+    return q
+
+
 CONDITIONS: dict[str, Callable[[Array, Face, Conditions], Array]] = {
     "slip_wall": slip_wall,
     "no_slip_wall": no_slip_wall,
@@ -164,6 +170,7 @@ CONDITIONS: dict[str, Callable[[Array, Face, Conditions], Array]] = {
     "far_field": far_field,
     "inflow_total": inflow_total,
     "outflow_static": outflow_static,
+    "overset": overset,
 }
 
 
@@ -254,9 +261,22 @@ def far_field_models(dim: int) -> list[str]:
 # --- The fill -----------------------------------------------------------------------
 
 
+def fill_fringe(q: Array, atlas: Atlas) -> Array:
+    """A canvas ``(nvar, *canvas shape)`` with its overset fringe cells
+    interpolated from their donors, ``q_c = sum_k w_k q_k``; the same array
+    when the grids do not overlap. Primitive variables, so that density and
+    pressure stay positive."""
+    if atlas.fringe is None:
+        return q
+    flat = q.reshape(q.shape[0], -1)
+    values = jnp.sum(jnp.asarray(atlas.fringe.weights, dtype=q.dtype) * flat[:, atlas.fringe.donors], axis=1)
+    return flat.at[:, atlas.fringe.cells].set(values).reshape(q.shape)
+
+
 def fill_ghosts(q: Array, atlas: Atlas, conditions: Conditions) -> Array:
     """Every ghost cell of a primitive canvas ``(nvar, *canvas shape)``, by the
-    atlas's gather stages; interior and gap cells unchanged."""
+    atlas's gather stages, after the overset fringe; other cells unchanged."""
+    q = fill_fringe(q, atlas)
     flat = q.reshape(q.shape[0], -1)
     for stage in atlas.stages:
         parts = [flat]

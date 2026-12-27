@@ -112,6 +112,46 @@ def test_four_slabs_compute_the_one_device_step(name, tmp_path) -> None:
     assert np.max(np.abs(out["U4"] - out["U1"])) <= 1e-9 * np.max(np.abs(out["U1"]))
 
 
+@pytest.mark.slow
+def test_four_slabs_fill_the_fringe_of_overset_grids(tmp_path) -> None:
+    """Donors on other devices: tests/verification/test_overset.py's two grids."""
+    script = textwrap.dedent("""
+        import jax, jax.numpy as jnp, numpy as np
+        from jaxrans.core.config import ImplicitConfig, NumericsConfig
+        from jaxrans.mesh.atlas import build_atlas
+        from jaxrans.numerics.residual import make_residual
+        from jaxrans.numerics.slabs import SlabAtlas
+        from jaxrans.solvers import implicit
+        from jaxrans.solvers.driver import make_block, slab_shardings
+        from tests.verification.test_overset import FLOW, patch_over_box
+        mesh, holes = patch_over_box(48)
+        atlas = build_atlas(mesh, 2, holes)
+        out = {}
+        for name, grid in (("1", atlas), ("4", SlabAtlas.of(atlas, jax.devices()))):
+            op = make_residual(grid, FLOW, NumericsConfig())
+            config = ImplicitConfig()
+            state = implicit.initial_state(op, config)
+            wave = 1.0 + 1e-2 * jnp.sin(jnp.arange(state.U.size).reshape(state.U.shape))
+            state = state._replace(U=jnp.where(atlas.interior, state.U * wave, state.U))
+            split = slab_shardings(state, jax.devices()) if name == "4" else None
+            if split is not None:
+                state = jax.device_put(state, split)
+            out["R" + name] = jax.jit(op.residual)(state.U)
+            step = implicit.make_newton_step(op, config, make_residual(grid, FLOW, NumericsConfig(), first_order=True))
+            block = make_block(step, 5, shardings=split) if split is not None else make_block(step, 5)
+            out["U" + name] = block(state)[0].U
+        np.savez("out.npz", **out)
+    """)
+    env = {**os.environ, "JAX_PLATFORMS": "cpu", "XLA_FLAGS": "--xla_force_host_platform_device_count=4",
+           "PYTHONPATH": os.pathsep.join([str(ROOT / "src"), str(ROOT)])}
+    done = subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=env,
+                          capture_output=True, text=True, timeout=1800)
+    assert done.returncode == 0, done.stderr[-3000:]
+    out = np.load(tmp_path / "out.npz")
+    assert np.max(np.abs(out["R4"] - out["R1"])) <= 1e-12 * np.max(np.abs(out["R1"]))
+    assert np.max(np.abs(out["U4"] - out["U1"])) <= 1e-10 * np.max(np.abs(out["U1"]))
+
+
 def test_an_uneven_split_is_refused() -> None:
     import jax
 

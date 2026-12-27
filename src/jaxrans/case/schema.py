@@ -238,6 +238,7 @@ CONDITIONS_HELP = {
     "far_field": "Riemann invariants against the freestream (default `farfield`)",
     "inflow_total": "subsonic inflow at the freestream total pressure and temperature, in its direction (default `inflow`)",
     "outflow_static": "subsonic outflow at the freestream static pressure (default `outflow`)",
+    "overset": "outer side of a grid that overlaps the others: its two outer layers of cells are interpolated",
 }
 
 

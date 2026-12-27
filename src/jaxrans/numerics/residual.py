@@ -176,7 +176,7 @@ def face_wave_speeds(U: Array, atlas: Atlas, gamma: float,
     volume, with the eddy viscosity in RANS."""
     grid = atlas.grid
     nv = grid.components
-    q = primitive_from_conservative(U, gamma, nv)
+    q = bc.fill_fringe(primitive_from_conservative(U, gamma, nv), atlas)
     q_faces = atlas.face_averages(q)
     lambdas = tuple(spectral_radius(qf, s, gamma) for qf, s in zip(q_faces, grid.faces))
     if viscosity is None:

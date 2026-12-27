@@ -50,7 +50,7 @@ One entry per patch of the grid, `"<patch>": {"type": ..., "model": ...}`; a pat
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `type` | string | required | the condition; one of `slip_wall`, `no_slip_wall`, `symmetry`, `far_field`, `inflow_total`, `outflow_static` |
+| `type` | string | required | the condition; one of `slip_wall`, `no_slip_wall`, `symmetry`, `far_field`, `inflow_total`, `outflow_static`, `overset` |
 | `model` | string | `freestream` | `far_field` only: `point_vortex` adds the compressible vortex of the current lift at the quarter chord of the longest body, for a far field nearer than ~100 chords; one model per case; one of `freestream`, `point_vortex` |
 
 | type | condition |
@@ -61,6 +61,7 @@ One entry per patch of the grid, `"<patch>": {"type": ..., "model": ...}`; a pat
 | `far_field` | Riemann invariants against the freestream (default `farfield`) |
 | `inflow_total` | subsonic inflow at the freestream total pressure and temperature, in its direction (default `inflow`) |
 | `outflow_static` | subsonic outflow at the freestream static pressure (default `outflow`) |
+| `overset` | outer side of a grid that overlaps the others: its two outer layers of cells are interpolated |
 
 ### `freestream`
 

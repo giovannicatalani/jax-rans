@@ -57,6 +57,16 @@ class Stage:
 
 
 @dataclass(frozen=True)
+class Fringe:
+    """The interpolated cells of overset grids (mesh/overset.py): canvas cell
+    ``cells[n]`` takes ``sum_k weights[k, n] q[donors[k, n]]``, ``(2^d, n)`` each."""
+
+    cells: np.ndarray
+    donors: np.ndarray
+    weights: np.ndarray
+
+
+@dataclass(frozen=True)
 class Lines:
     """Line chains, ``(n_lines, length)``, padded with ``-1``.
 
@@ -96,7 +106,10 @@ class Walls:
 
 @dataclass(frozen=True)
 class Atlas:
-    """A mesh packed into one canvas. See the module docstring."""
+    """A mesh packed into one canvas. See the module docstring.
+
+    ``interior``: the cells the solver solves, every block cell but, on overset
+    grids, the holes and the ``fringe``."""
 
     mesh: Mesh
     g: int
@@ -110,6 +123,7 @@ class Atlas:
     lines: Lines
     walls: Walls
     quarter_chord: tuple[float, float]
+    fringe: Fringe | None = None
 
     @property
     def shape(self) -> tuple[int, ...]:
@@ -186,13 +200,23 @@ class Atlas:
 # --- Building ---------------------------------------------------------------------
 
 
-def build_atlas(mesh: Mesh | Grid, g: int = 2) -> Atlas:
+def build_atlas(mesh: Mesh | Grid, g: int = 2, holes=()) -> Atlas:
     """Pack ``mesh`` (or a single block), its patches' conditions assigned
-    (``mesh.assign_conditions``), and build every static plan."""
+    (``mesh.assign_conditions``), and build every static plan. Overset grids
+    (an ``overset`` side, or ``holes``: one mask per block) are connected
+    (mesh/overset.py)."""
+    from .overset import connect, is_overset
+
     mesh = as_mesh(mesh)
     if mesh[0].dim == 3:
         from .atlas3d import build_atlas_3d
-        return build_atlas_3d(mesh, g)
+        atlas = build_atlas_3d(mesh, g)
+    else:
+        atlas = _build_atlas_2d(mesh, g)
+    return connect(atlas, holes) if len(holes) or is_overset(mesh) else atlas
+
+
+def _build_atlas_2d(mesh: Mesh, g: int) -> Atlas:
     unset = sorted({seg.patch for block in mesh for _, seg in block.sides.boundaries() if seg.kind is None})
     if unset:
         raise ValueError(f"patch(es) {unset} have no boundary condition; use mesh.assign_conditions")

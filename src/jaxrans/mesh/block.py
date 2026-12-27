@@ -28,7 +28,8 @@ SIDES = ("j_min", "j_max", "i_min", "i_max")
 OUTWARD = {"j_min": -1, "j_max": 1, "i_min": -1, "i_max": 1}
 """Sign turning a side's index-direction normal into the outward one."""
 
-CONDITION_KINDS = ("slip_wall", "no_slip_wall", "symmetry", "far_field", "inflow_total", "outflow_static")
+CONDITION_KINDS = ("slip_wall", "no_slip_wall", "symmetry", "far_field", "inflow_total", "outflow_static",
+                   "overset")
 """Boundary conditions a patch may be given (numerics/boundary.py)."""
 
 WALL_KINDS = ("slip_wall", "no_slip_wall")
