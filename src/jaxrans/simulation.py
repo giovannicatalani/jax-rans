@@ -24,7 +24,7 @@ from jax import Array
 from .mesh.atlas import Atlas
 from .mesh.coarsen import prolong
 from .mesh.quality import quality
-from .numerics.residual import make_residual, swept_atlas
+from .numerics.residual import make_residual, swept_atlas, with_fringe
 from .numerics.slabs import SlabAtlas
 from .case import Case
 from .post.forces import Forces, force_coefficients, integrate_forces, surface
@@ -315,9 +315,10 @@ def _march(case: Case, grid: Atlas, log: RunLog, start: tuple[Array, Atlas] | No
         max_iters=numerics.max_iters, tol=numerics.tol, block_iters=case.block_iters,
         on_block=on_block, finite_check=lambda s: jnp.all(jnp.isfinite(s.U)), slabs=devices, peak=start_peak,
     )
+    U = with_fringe(state.U, swept_atlas(grid, flow), flow.gamma)
     return Result(
-        case=case, grid=grid, U=state.U,
-        forces=integrate_forces(state.U, grid, flow, length),
+        case=case, grid=grid, U=U,
+        forces=integrate_forces(U, grid, flow, length),
         history=history, cl_history=np.asarray(cl_history),
         timing=Timing.of(history, case.block_iters, grid.cells, devices=len(devices) if devices else 1),
     )

@@ -169,8 +169,10 @@ def _check_elements(elements: list, kind: str, file: str | None) -> None:
                 raise CaseError(f"'domain.elements[{k}].{key}' must be a number, got {element[key]!r}")
         if placing and element["role"] == "main":
             raise CaseError(f"'domain.elements[{k}]': the main element is not re-placed; place the others")
-        if kind == "multi_element" and "file" not in element and file is None:
+        if kind in ("multi_element", "overset_elements") and "file" not in element and file is None:
             raise CaseError(f"'domain.elements[{k}]' needs a 'file', or 'domain.file' must hold every element")
+    if kind == "overset_elements" and [e["role"] for e in elements].count("main") != 1:
+        raise CaseError("'domain.elements': exactly one must be the main element")
     if kind == "multi_element":
         try:
             family([e["role"] for e in elements])

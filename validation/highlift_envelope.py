@@ -11,6 +11,10 @@ overlaps in stowed chords:
     python validation/highlift_envelope.py                 # the sample, 6 processes
     python validation/highlift_envelope.py --jobs 2 --cells-per-chord 120
 
+``--overset`` sweeps the flap over 20 settings on overset grids instead: every
+layer is generated once, the flap's carried along with the flap, the holes cut
+anew; a setting fails if a cell is left without donors.
+
 The markdown table it prints is docs/multi-element.md's envelope.
 """
 
@@ -30,7 +34,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from jaxrans.geometry.elements import fan_points, gap, overlap, place, read_elements  # noqa: E402
 from jaxrans.mesh.assemble import assemble  # noqa: E402
-from jaxrans.mesh.highlift import Settings, multi_element  # noqa: E402
+from jaxrans.mesh.highlift import Settings, element_layer, multi_element, overset_elements  # noqa: E402
+from jaxrans.mesh.atlas import build_atlas  # noqa: E402
+from jaxrans.mesh.mesh import assign_conditions  # noqa: E402
+from jaxrans.mesh.overset import describe  # noqa: E402
 from jaxrans.mesh.quality import _cell_angles, interface_growth, quality  # noqa: E402
 
 CRV = ROOT / "validation/references/jaxa_30p30n/2010_30p30n_thik_te.crv"
@@ -86,6 +93,39 @@ def run(setting: dict, cells_per_chord: float) -> dict:
     return {**setting, **placed, **measure([slat, main, flap], Settings(1.5e-5, cells_per_chord))}
 
 
+def carried(layer: np.ndarray, given, placed) -> np.ndarray:
+    """``layer`` moved as its element was, from ``given`` to ``placed`` (a rigid motion)."""
+    p, q = (np.stack([e.airfoil.x, e.airfoil.y], axis=1) for e in (given, placed))
+    u, _, v = np.linalg.svd((p - p.mean(axis=0)).T @ (q - q.mean(axis=0)))
+    return (layer - p.mean(axis=0)) @ (u @ v) + q.mean(axis=0)
+
+
+def cut(setting: tuple, layers: list[np.ndarray], settings: Settings) -> str:
+    """Overset grids with the flap at ``setting``: what was cut, or the failure."""
+    slat, main, flap = read_elements(CRV, ["slat", "main", "flap"], 1.0 / 18.0)
+    try:
+        placed = place(flap, main, *setting)
+        moved = [layers[0], layers[1], carried(layers[2], flap, placed)]
+        mesh, _ = assemble(overset_elements([slat, main, placed], settings, moved))
+        return describe(build_atlas(assign_conditions(
+            mesh, {"wall": "no_slip_wall", "farfield": "far_field", "overset": "overset"}), 2))
+    except ValueError as error:
+        return f"FAILED: {error}"
+
+
+def sweep_overset(jobs: int, cells_per_chord: float) -> int:
+    settings = Settings(1.5e-5, cells_per_chord, layer_cells=36, layer_thickness=0.025, background_spacing=0.0025)
+    layers = [element_layer(e, settings) for e in read_elements(CRV, ["slat", "main", "flap"], 1.0 / 18.0)]
+    flaps = list(itertools.product((-10.0, -5.0, 0.0, 5.0, 8.0), (0.0095, 0.0127, 0.016, 0.02), (0.0014,)))
+    with ProcessPoolExecutor(jobs) as pool:
+        rows = list(pool.map(cut, flaps, [layers] * len(flaps), [settings] * len(flaps)))
+    for (deflection, g, o), row in zip(flaps, rows):
+        print(f"flap {deflection:+.0f} deg, gap {g:.4f}, overlap {o:+.4f}: {row}")
+    failed = sum(row.startswith("FAILED") for row in rows)
+    print(f"{len(rows) - failed} of {len(rows)} settings cut")
+    return int(failed > 0)
+
+
 def table(rows: list[dict]) -> str:
     head = ("| flap defl. | flap gap | flap overlap | slat defl. | slat gap | result | cells | min angle "
             "| interface growth (median, peak) | s |")
@@ -106,7 +146,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("--cells-per-chord", type=float, default=150.0)
+    parser.add_argument("--overset", action="store_true", help="overset grids: sweep the flap")
     args = parser.parse_args()
+    if args.overset:
+        sys.exit(sweep_overset(args.jobs, args.cells_per_chord))
     settings = sample()
     with ProcessPoolExecutor(args.jobs) as pool:
         rows = list(pool.map(run, settings, [args.cells_per_chord] * len(settings)))

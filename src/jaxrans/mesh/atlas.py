@@ -59,11 +59,14 @@ class Stage:
 @dataclass(frozen=True)
 class Fringe:
     """The interpolated cells of overset grids (mesh/overset.py): canvas cell
-    ``cells[n]`` takes ``sum_k weights[k, n] q[donors[k, n]]``, ``(2^d, n)`` each."""
+    ``cells[n]`` takes ``sum_k weights[k, n] q[donors[k, n]]``, ``(2^d, n)`` each.
+    ``mirror (d, 2^d, n)``: the unit normal of the symmetry plane a donor is
+    seen reflected in, zero where it is not; None where none is."""
 
     cells: np.ndarray
     donors: np.ndarray
     weights: np.ndarray
+    mirror: np.ndarray | None = None
 
 
 @dataclass(frozen=True)
@@ -200,11 +203,11 @@ class Atlas:
 # --- Building ---------------------------------------------------------------------
 
 
-def build_atlas(mesh: Mesh | Grid, g: int = 2, holes=()) -> Atlas:
+def build_atlas(mesh: Mesh | Grid, g: int = 2, holes=None) -> Atlas:
     """Pack ``mesh`` (or a single block), its patches' conditions assigned
     (``mesh.assign_conditions``), and build every static plan. Overset grids
-    (an ``overset`` side, or ``holes``: one mask per block) are connected
-    (mesh/overset.py)."""
+    (an ``overset`` side) are connected, their holes cut automatically or as
+    given, one mask per block (mesh/overset.py)."""
     from .overset import connect, is_overset
 
     mesh = as_mesh(mesh)
@@ -213,7 +216,7 @@ def build_atlas(mesh: Mesh | Grid, g: int = 2, holes=()) -> Atlas:
         atlas = build_atlas_3d(mesh, g)
     else:
         atlas = _build_atlas_2d(mesh, g)
-    return connect(atlas, holes) if len(holes) or is_overset(mesh) else atlas
+    return connect(atlas, holes) if holes is not None or is_overset(mesh) else atlas
 
 
 def _build_atlas_2d(mesh: Mesh, g: int) -> Atlas:

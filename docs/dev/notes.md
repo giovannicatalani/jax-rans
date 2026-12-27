@@ -391,9 +391,41 @@ each choice, grouped by module.
   last refinement 1.99, 2.13, 1.98, 1.98 (rho, u, v, p). The max error sits in
   the solved row beside a fringe; its order between levels is 1.7 to 2.3, the
   pressure's lowest (1.73, 1.79, 1.69; the box alone: 1.87, 1.95).
-- **Not there yet**: automatic hole cutting (`holes` are arrays given to
-  `build_atlas`), walls that overlap, grid sequencing and files for overset
-  grids.
+- **Hole cutting (2D).** A cell is unusable if its centre is inside another
+  component's walls (winding number). Where components overlap, the thinner
+  cell (volume over largest face) is solved, except that wall cells are
+  always kept. By volume, a background took over inside the boundary layer of
+  the 30P30N's main element: its cells there are thin but long. Two fringe layers
+  are then laid round what is solved, and a fringe cell whose donors are not
+  all solved promotes them, or itself, to solved until every one is served.
+  What is left without a donor is an orphan and an error. The cut's outline
+  follows the cell sizes, so it can be ragged; it need not be smooth.
+- **Outputs see the interpolated state.** The marching state holds stale
+  values in the fringe; forces, files and the next grid level take
+  `with_fringe(U)`. Residual fields are zero in cells that are not solved,
+  and `Status` (1 solved, -1 interpolated, 0 cut) is written.
+- **Judge it on a grid that resolves the wake.** The first study used
+  O-grids. Behind a sharp trailing edge their cells fan out: on 512 x 256
+  cells (M 0.5, 2 deg, Re 5000) u at x = 1.1 was +0.017 at its lowest, a
+  C-grid's -0.058, and CL 0.0652 against 0.0387. Shifting the outer half of
+  the O-grid by half a cell moved CL by 0.011, more than on the coarser
+  levels: the wake's error, not a test of the interpolation.
+- **High lift: one layer per element, over a background** (`overset_elements`).
+  Each layer is built without looking at the others, so a moved element
+  carries its layer along: 20 flap settings (-10 to +8 deg, gaps 0.95 to 2 %)
+  cut without orphans from one set of layers. Each layer must be about four
+  background cells thick everywhere. What limits it is the main element's
+  cove step: layers from 0.03 on fold there.
+- **3D bodies** are found by the solid angle their wall turns round a point;
+  a half model is closed by its image in the symmetry plane. ONERA M6, 189k
+  near-body cells cut 0.3 off the wing over a background of 0.04: 819k cells
+  solved, 13k interpolated, no orphans, about 80 s on one CPU.
+- **Donors may be mirror images.** The first cells of two grids lie at
+  different distances from a symmetry plane, so a donor hexahedron can need
+  the cells behind it: a donor is then the cell reflected, its normal velocity
+  negated (`Fringe.mirror`). Interpolation stays exact there for a normal
+  velocity linear in the distance.
+- **Not there yet**: walls that overlap, several grid files in one case.
 
 ## mesh/highlift.py, mesh/blocking.py (multi-element grids)
 

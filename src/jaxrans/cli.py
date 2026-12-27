@@ -135,6 +135,10 @@ def header(case, grid) -> list[str]:
     lines.append(f"grid     {case.grid_spec.describe(case.directory)}: {len(grid.mesh)} block(s), "
                  f"{grid.cells} cells, {grid.walls.faces.bodies} body(ies)")
     lines.extend("         " + line for line in report.summary().splitlines())
+    if grid.fringe is not None:
+        from .mesh.overset import describe
+
+        lines.append("         " + describe(grid))
     lines.append(f"method   {numerics.solver}, flux {numerics.flux}, limiter {numerics.limiter}, "
                  f"up to {numerics.max_iters} iterations")
     warnings = list(case.warnings)

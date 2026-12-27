@@ -26,7 +26,7 @@ from .domain import GRIDS
 
 REQUIRED = "required"
 GENERATED = ("o_grid", "c_grid")
-SECTION = ("multi_element",)
+SECTION = ("multi_element", "overset_elements")
 MADE = GENERATED + SECTION
 
 
@@ -73,7 +73,8 @@ CASE: dict[str, tuple[Key, ...]] = {
     ),
     "domain": (
         Key("grid", "string", REQUIRED, "where the grid comes from: generated round one airfoil "
-            "(`o_grid`, `c_grid`) or round a slat, main element and flap (`multi_element`), or read from a file",
+            "(`o_grid`, `c_grid`) or round a slat, main element and flap (`multi_element`, point-matched blocks; `overset_elements`, a grid per element over a background, "
+            "holes cut automatically), or read from a file",
             choices=_sorted(GRIDS)),
         Key("airfoil", "string", None, "`naca` + 4 digits (closed trailing edge; `naca0012_blunt` for the "
             "standard open one), or a coordinate file (Selig, Lednicer, two columns or a one-element `.hug`), scaled to unit chord",
@@ -105,21 +106,24 @@ CASE: dict[str, tuple[Key, ...]] = {
         Key("layer_cells", "integer", 32, "cells across each element's near-wall layer", grids=SECTION),
         Key("layer_thickness", "number", 0.02, "near-wall layer thickness, chords; thinner in gaps and "
             "concave corners", grids=SECTION),
-        Key("gap_cells", "integer", 16, "least cells across a gap between elements", grids=SECTION),
+        Key("gap_cells", "integer", 16, "least cells across a gap between elements", grids=("multi_element",)),
         Key("base_blocks", "boolean", False, "each blunt trailing-edge base in a block of its own, the layer "
             "round the element a C; same nodes", grids=("multi_element",)),
         Key("even_cells", "integer", 4, "every edge's cell count a multiple of this (4: two grid-sequencing "
             "levels)", grids=SECTION),
+        Key("background_spacing", "number", None, "cell size of the Cartesian background round the section and "
+            "its near wake, chords; about a layer's outermost cell, and at most a quarter of the smallest gap "
+            "the layers leave between them", grids=("overset_elements",), required_for=("overset_elements",)),
         Key("file", "string", None, "the grid file: Plot3D (formatted or unformatted, either byte order, "
             "2D or 3D, single- or multi-block, iblank, gzip) or CGNS in HDF5 storage (structured zones); "
-            "for `multi_element`, a file of curves holding every element (a point count, "
+            "for a section, a file of curves holding every element (a point count, "
             "then the points, per curve; curves join into closed contours) or a `.hug` file (the element count, then per "
-            "element a point count and its points, lower to upper trailing-edge corner)", grids=("file", "multi_element"),
+            "element a point count and its points, lower to upper trailing-edge corner)", grids=("file",) + SECTION,
             required_for=("file",)),
         Key("format", "string", "auto", "`auto` reads it from the contents", choices=_sorted(FORMATS),
             grids=("file",)),
         Key("coordinate_scale", "number", 1.0, "factor on every coordinate, to the length the Reynolds "
-            "number is per (1/18 for a grid in inches with an 18 in chord)", grids=("file", "multi_element")),
+            "number is per (1/18 for a grid in inches with an 18 in chord)", grids=("file",) + SECTION),
         Key("patches", "list", [], "rules naming the boundary faces the file does not name, first match "
             "wins: `{\"name\": N, \"x_min\": .., \"x_max\": .., \"y_min\": .., \"y_max\": ..}` (3D grids: "
             "also `z_min`, `z_max`), every bound optional", grids=("file",)),

@@ -83,7 +83,8 @@ def geometric(n: int, first: float, total: float) -> np.ndarray:
     """``n + 1`` points on [0, total], growing geometrically from ``first``."""
     if first * n >= total:
         raise ValueError(f"a first step of {first:g} over {n} steps already exceeds {total:g}")
-    ratio = brentq(lambda r: first * (r**n - 1.0) / (r - 1.0) - total, 1.0 + 1e-12, 10.0)
+    largest = min(10.0, 10.0 ** (300.0 / n))                    # r^n overflows beyond
+    ratio = brentq(lambda r: first * (r**n - 1.0) / (r - 1.0) - total, 1.0 + 1e-12, largest)
     return np.concatenate([[0.0], first * np.cumsum(ratio ** np.arange(n))])
 
 
@@ -261,6 +262,27 @@ def o_grid(airfoil: Airfoil, cells_airfoil: int, cells_normal: int, wall_spacing
                       periodic=True, smoothing=smoothing)
     layers = np.concatenate([layers, layers[:1]], axis=0)
     return layers[..., 0], layers[..., 1]
+
+
+def cartesian(low: tuple[float, ...], high: tuple[float, ...], spacing: float, far_field: float,
+              growth: float = 1.15, multiple: int = 1, planes: tuple[int, ...] = ()) -> tuple[np.ndarray, ...]:
+    """Node arrays of a background grid for overset components, 2D or 3D:
+    ``spacing`` inside the box ``low`` to ``high``, then cells growing by at
+    most ``growth`` out to ``far_field`` from the box on every side, but not
+    below ``low`` along the axes ``planes`` (a symmetry plane). The box widens
+    and the stretch adjusts so every count is a multiple of ``multiple``
+    (``2^n``: the grid can be coarsened ``n`` times)."""
+    lines = []
+    up = lambda n: int(np.ceil(n / multiple - 1e-9)) * multiple  # noqa: E731
+    for axis, (a, b) in enumerate(zip(low, high)):
+        n = up((b - a) / spacing)
+        start = a if axis in planes else 0.5 * (a + b) - 0.5 * n * spacing
+        core = start + spacing * np.arange(n + 1)
+        m = up(np.log1p(far_field / spacing * (growth - 1.0)) / np.log(growth))
+        outer = geometric(m, spacing, far_field)[1:]
+        below = [] if axis in planes else core[0] - outer[::-1]
+        lines.append(np.concatenate([below, core, core[-1] + outer]))
+    return tuple(np.meshgrid(*lines, indexing="ij"))
 
 
 def c_grid(airfoil: Airfoil, cells_airfoil: int, cells_wake: int, cells_normal: int, wall_spacing: float,

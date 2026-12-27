@@ -21,6 +21,7 @@ from jax import Array
 from ..case import Case
 from ..core.state import Rows, conservative_to_primitive, freestream_primitive
 from ..mesh.atlas import Atlas
+from ..mesh.overset import status
 from ..numerics.residual import make_residual, swept_atlas
 from ..physics.navier_stokes import Viscosity
 from .forces import dynamic_pressure, surface, wall_loads
@@ -74,7 +75,9 @@ def volume_fields(case: Case, grid: Atlas, U: Array, residual: Array | None = No
     """Per block, cell fields by name (``Density``, ``VelocityX/Y[/Z]``,
     ``Pressure``, ``Temperature``, ``Mach``, ``CoefPressure``; with SA
     ``NuTildeRatio`` (nu~ / nu_inf) and ``ViscosityEddyRatio`` (mu_t / mu);
-    viscous ``WallDistance``; ``Res_<equation>`` when ``residual`` is given)."""
+    viscous ``WallDistance``; ``Res_<equation>`` when ``residual`` is given;
+    on overset grids ``Status``, 1 solved, -1 interpolated, 0 hole, where the
+    state is the freestream)."""
     flow = case.flow
     gamma = flow.gamma
     components = swept_atlas(grid, flow).components
@@ -98,7 +101,9 @@ def volume_fields(case: Case, grid: Atlas, U: Array, residual: Array | None = No
         named["WallDistance"] = jnp.broadcast_to(jnp.asarray(distance).reshape(rho.shape), rho.shape)
     if residual is not None:
         for name, k in zip(equation_labels(U.shape[0], components), range(U.shape[0])):
-            named[f"Res_{name}"] = residual[k]
+            named[f"Res_{name}"] = jnp.where(grid.interior, residual[k], 0.0)
+    if grid.fringe is not None:
+        named["Status"] = status(grid)
     stacked = jnp.stack([jnp.asarray(v, U.dtype) for v in named.values()])
     return [dict(zip(named, np.asarray(block))) for block in grid.unpack(stacked)]
 

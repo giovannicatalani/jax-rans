@@ -24,7 +24,8 @@ from jaxrans.case import parse_case
 from jaxrans.geometry.elements import corners, fan_points, gap, overlap, place, read_elements
 from jaxrans.mesh.assemble import assemble
 from jaxrans.mesh.coarsen import coarsen
-from jaxrans.mesh.highlift import Settings, family, multi_element
+from jaxrans.mesh.highlift import Settings, element_layer, family, multi_element, overset_elements
+from jaxrans.mesh.atlas import build_atlas
 from jaxrans.mesh.mesh import assign_conditions, patches
 from jaxrans.mesh.quality import _cell_angles, interface_growth, quality
 
@@ -174,3 +175,26 @@ def test_a_re_placed_flap_is_where_the_case_puts_it() -> None:
     main, flap = parse_case(case, numerical, EXAMPLE).grid_spec.placed_elements(EXAMPLE)
     assert gap(main, flap) == pytest.approx(0.02, abs=1e-10)
     assert overlap(main, flap, main) == pytest.approx(0.0, abs=1e-10)
+
+
+@pytest.mark.parametrize("deflection", [0.0, 8.0])
+def test_overset_layers_over_a_background_leave_no_orphans(thirty_p, deflection) -> None:
+    """One layer per element, not folded, and holes cut with every fringe
+    cell served (``build_atlas`` raises otherwise), the flap moved or not."""
+    slat, main, flap = thirty_p
+    settings = Settings(wall_spacing=1e-4, cells_per_chord=80, layer_cells=20, layer_thickness=0.025,
+                        far_field=20.0, background_spacing=0.003)
+    elements = [slat, main, place(flap, main, deflection)]
+    mesh, info = assemble(overset_elements(elements, settings))
+    assert info.bodies == 3 and quality(mesh).folded == 0
+    kinds = {"wall": "no_slip_wall", "farfield": "far_field", "overset": "overset"}
+    atlas = build_atlas(assign_conditions(mesh, kinds), 2)
+    assert atlas.fringe.cells.size and np.all(np.asarray(atlas.interior).ravel()[atlas.fringe.donors])
+
+
+def test_an_overset_layer_moves_with_its_element(thirty_p) -> None:
+    """Built without looking at the others, so a moved flap has the moved layer."""
+    _, main, flap = thirty_p
+    settings = Settings(wall_spacing=1e-4, cells_per_chord=80, layer_cells=20, background_spacing=0.0035)
+    moved = flap.moved(shift=np.array([0.02, -0.01]))
+    np.testing.assert_allclose(element_layer(moved, settings), element_layer(flap, settings) + [0.02, -0.01], atol=1e-9)

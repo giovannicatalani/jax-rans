@@ -38,6 +38,12 @@ python validation/compare_sections.py results/validation/tmr_onera_m6_sa_2308_n1
 python validation/compare_30p30n.py RESULT_DIR                                           # per element
 ```
 
+Overset grids: `overset_naca0012.py` (an airfoil's grid against the same grid cut
+in two, and over a background), `overset_wing.py` (a wing's grid against its inner
+part over a background), the case `overset_30p30n_a5p5`, and
+`highlift_envelope.py --overset` (a flap swept without remeshing). Their accuracy
+is still being measured; they are not in the table above.
+
 `check_sensitivity.py` checks the derivatives of a case against finite
 differences. `highlift_envelope.py` builds the multi-element grid over a range
 of settings.

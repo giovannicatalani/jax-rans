@@ -1,4 +1,4 @@
-"""Overset interpolation (mesh/overset.py), donors found, holes prescribed.
+"""Overset grids (mesh/overset.py): interpolation, and hole cutting.
 
 Two components: a coarse Cartesian **box** with a hole, and a finer **patch**
 rotated by 30 degrees over it, or an annulus whose seam the donors must cross.
@@ -9,10 +9,12 @@ Both sides interpolate from each other, as round a body.
 * Interpolation is exact for linear fields; a uniform flow stays at round-off.
 * The Jacobian-vector product carries the coupling between the grids.
 * Second order across the overlap, by manufactured solutions.
+* Holes cut automatically round a body, and a case run from files with them.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import jax
@@ -24,8 +26,9 @@ from jaxrans.core.config import FlowConditions, ImplicitConfig, NumericsConfig
 from jaxrans.core.state import primitive_to_conservative, split
 from jaxrans.mesh.atlas import build_atlas
 from jaxrans.mesh.block import Grid, Interface, rectangle_sides
-from jaxrans.mesh.block3d import box_sides
+from jaxrans.mesh.block3d import InterfaceRect, box_sides
 from jaxrans.mesh.mesh import as_mesh, assign_conditions
+from jaxrans.mesh.overset import containing, multilinear_weights, status, winding_number
 from jaxrans.numerics import boundary as bc
 from jaxrans.numerics.residual import make_residual, primitive_from_conservative
 from jaxrans.solvers import implicit
@@ -103,6 +106,12 @@ def ring_atlas():
     return build_atlas(mesh, 2, holes)
 
 
+@pytest.fixture(scope="module")
+def cut_atlas():
+    """The annulus over the box, its holes cut by the library."""
+    return build_atlas(annulus_over_box()[0], 2)
+
+
 def linear_field(atlas):
     """Primitives linear in ``x, y`` at every canvas centre."""
     x = np.asarray(atlas.grid.centres).reshape(atlas.dim, -1)
@@ -111,7 +120,7 @@ def linear_field(atlas):
     return jnp.asarray((slopes @ x + 1.0).reshape(-1, *atlas.shape))
 
 
-@pytest.mark.parametrize("name", ["patch_atlas", "ring_atlas"])
+@pytest.mark.parametrize("name", ["patch_atlas", "ring_atlas", "cut_atlas"])
 def test_donors_are_field_cells_of_the_other_component(name, request) -> None:
     atlas = request.getfixturevalue(name)
     fringe, field = atlas.fringe, atlas.interior.ravel()
@@ -133,7 +142,7 @@ def test_donors_cross_the_seam_of_an_o_grid(ring_atlas) -> None:
     assert np.any(np.ptp(i[:, receivers], axis=0) > 30)          # both ends of i
 
 
-@pytest.mark.parametrize("name", ["patch_atlas", "ring_atlas"])
+@pytest.mark.parametrize("name", ["patch_atlas", "ring_atlas", "cut_atlas"])
 def test_linear_fields_are_interpolated_exactly(name, request) -> None:
     atlas = request.getfixturevalue(name)
     q = linear_field(atlas)
@@ -143,7 +152,7 @@ def test_linear_fields_are_interpolated_exactly(name, request) -> None:
     assert np.abs(got - q.reshape(q.shape[0], -1)[:, cells]).max() < 1e-13
 
 
-@pytest.mark.parametrize("name", ["patch_atlas", "ring_atlas"])
+@pytest.mark.parametrize("name", ["patch_atlas", "ring_atlas", "cut_atlas"])
 def test_field_cells_read_no_hole_and_no_overset_ghost(name, request, monkeypatch) -> None:
     """Every state the solver must not use is NaN; so are the overset ghosts."""
     monkeypatch.setitem(bc.CONDITIONS, "overset", lambda q, face, conditions: jnp.full_like(q, jnp.nan))
@@ -193,6 +202,89 @@ def test_orphans_are_an_error() -> None:
         build_atlas(mesh[1], 2)
 
 
+def test_the_hole_covers_the_body(cut_atlas) -> None:
+    """Inside the wall nothing of the box is solved or interpolated, every wall
+    cell is solved, and where grids overlap neither is solved needlessly deep."""
+    blank = status(cut_atlas)
+    ring, box_ = (blank[tuple(w)] for w in cut_atlas.windows)
+    r = np.hypot(*(np.asarray(cut_atlas.mesh[1].centres) - CENTRE[:, None, None]))
+    assert (box_[r < 0.5] == 0).all() and (box_[r > 2.2] == 1).all()
+    assert (ring[:, 0] == 1).all() and set(np.unique(box_)) == {-1, 0, 1}
+    volume = np.asarray(cut_atlas.mesh[0].volume).max()          # the ring's cells are all smaller
+    assert volume < np.asarray(cut_atlas.mesh[1].volume).min()
+    assert (ring[:, :-2] == 1).all() and (ring[:, -2:] == -1).all()
+    assert (box_[(r > 0.5) & (r < 0.9)] <= 0).all()
+
+
+def test_equal_grids_overlap_without_orphans() -> None:
+    """Cells of nearly one size: which is smaller changes from cell to cell,
+    and the solved regions must grow until every fringe cell has donors."""
+    mesh, _ = patch_over_box(48)
+    n, half = 14, 7 * 8.0 / 48
+    x, y = square(n, half)
+    patch = Grid.from_nodes(*rotated(x + 0.03 * np.sin(5 * x), y + 0.03 * np.sin(4 * y)), one_patch(n, "overset"))
+    atlas = build_atlas(assign_conditions(as_mesh((mesh[0], patch)), kinds("farfield", "overset")), 2)
+    blank = [status(atlas)[tuple(w)] for w in atlas.windows]
+    assert all(set(np.unique(b)) >= {-1, 1} for b in blank)       # each interpolates from the other
+    assert atlas.interior.ravel()[atlas.fringe.donors].all()
+
+
+def test_containing_finds_every_pair() -> None:
+    """Against all pairs tested, thin cells included."""
+    x, y = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, 1, 30) ** 4, indexing="ij")
+    x, y = x + 0.2 * y, y + 0.05 * np.sin(6 * x)
+    nodes = np.stack([x, y], axis=-1)
+    boxes = np.stack([nodes[a:a + 8, b:b + 29].reshape(-1, 2) for a in (0, 1) for b in (0, 1)], axis=1)
+    points = np.random.default_rng(3).uniform(-0.1, 1.2, (300, 2)) * [1.0, 0.3]
+    who, which, w = containing(points, boxes)
+    every, which_all = np.repeat(np.arange(300), len(boxes)), np.tile(np.arange(len(boxes)), 300)
+    inside, _ = multilinear_weights(points[every], boxes[which_all])
+    assert set(zip(who, which)) == set(zip(every[inside], which_all[inside])) and len(who) > 100
+    assert np.abs(np.einsum("nk,nkd->nd", w, boxes[which]) - points[who]).max() < 1e-12
+
+
+def test_winding_number() -> None:
+    corners = np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]])
+    loop = np.stack([corners, np.roll(corners, -1, axis=0)], axis=1)
+    points = np.array([[0.5, 0.5], [0.01, 0.99], [1.5, 0.5], [-1e-6, 0.5]])
+    assert np.allclose(winding_number(points, loop), [1, 1, 0, 0], atol=1e-12)
+    assert 0.5 < winding_number(points[:1], loop[:3])[0] < 1.0     # one side open
+    tetrahedron = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
+    faces = tetrahedron[[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]]
+    points = np.array([[0.2, 0.2, 0.2], [0.01, 0.01, 0.01], [0.5, 0.5, 0.5], [-1e-6, 0.2, 0.2]])
+    assert np.allclose(winding_number(points, faces), [1, 1, 0, 0], atol=1e-12)
+
+
+def test_a_case_with_overset_grids_runs(tmp_path) -> None:
+    """From a CGNS file of two overlapping zones, with grid sequencing: cut on
+    each level, the outputs saying what each cell is."""
+    from jaxrans import load_case, run
+    from jaxrans.io.cgns import mesh_families, mesh_zones, write_cgns
+    from jaxrans.io.results import read_state, read_volume
+
+    mesh, _ = annulus_over_box(n=64, ni=48, nj=24)
+    write_cgns(tmp_path / "grid.cgns", mesh_zones(mesh), cell_dim=2, physical_dim=2, families=mesh_families(mesh))
+    (tmp_path / "case.json").write_text(json.dumps({
+        "general": {"case_name": "cylinder"}, "domain": {"grid": "file", "file": "grid.cgns"},
+        "boundary_conditions": {"wall": {"type": "no_slip_wall"}, "farfield": {"type": "far_field"},
+                                "overset": {"type": "overset"}},
+        "freestream": {"mach": 0.2, "alpha_deg": 0.0, "reynolds": 20.0}}))
+    (tmp_path / "numerical.json").write_text(json.dumps({
+        "time_integration": {"solver": "implicit"},
+        "convergence": {"max_iters": 200, "tol": 1e-6, "block_iters": 20, "forces_tol": None, "grid_sequencing": 1}}))
+    case = load_case(tmp_path)
+    grid = case.grid()
+    result = run(case, grid)
+    assert result.history.reason == "converged" and result.levels[0]["exit_reason"] == "converged"
+    assert abs(result.forces.cl) < 1e-3 < result.forces.cd         # symmetric flow
+    zones = read_volume(result.write(tmp_path / "out") / "volume.cgns")
+    fringe = np.concatenate([z["Pressure"][z["Status"] == -1] for z in zones])
+    assert np.ptp(fringe) > 1e-3                                   # interpolated, not the freestream
+    assert all((z["Res_Density"][z["Status"] != 1] == 0).all() for z in zones)
+    restart = read_state(tmp_path / "out", grid, 1.4)
+    assert np.abs(restart - np.asarray(result.U))[:, grid.interior].max() < 1e-12
+
+
 def test_walls_must_be_solved() -> None:
     mesh, holes = annulus_over_box()
     hole = holes[0].copy()
@@ -221,6 +313,38 @@ def test_three_dimensions() -> None:
     operator = make_residual(atlas, FLOW, NumericsConfig())
     R = operator.residual(jnp.where(atlas.interior, operator.initial_state(), jnp.nan))
     assert np.abs(np.asarray(R)[:, atlas.interior]).max() < 1e-13
+
+
+def test_a_3d_body_between_symmetry_planes() -> None:
+    """Holes cut in 3D round a cylinder open at both planes, and donors seen
+    mirrored in a plane: the box's first cells lie nearer to it than the
+    ring's, and still a velocity linear in the distance to it is exact."""
+    ni, nj, nk = 32, 14, 4
+    angle, r = -np.linspace(0, 2 * np.pi, ni + 1), np.linspace(0.5, 1.6, nj + 1)
+    z = np.linspace(0.0, 2.0, nk + 1)
+    A, R, Z = np.meshgrid(angle, r, z, indexing="ij")
+    nodes = np.stack([R * np.cos(A), R * np.sin(A), Z])
+    nodes[:, -1] = nodes[:, 0]
+    seam = lambda side: (InterfaceRect((0, 0), (nj, nk), 1, side, (0, 0), (0, 1), (False, False)),)  # noqa: E731
+    ring = Grid.from_node_array(nodes, box_sides((ni, nj, nk), i_min=seam("i_max"), i_max=seam("i_min"),
+                                                 j_min="wall", j_max="overset", k_min="symmetry", k_max="symmetry"))
+    n = 28
+    a = np.linspace(-3.0, 3.0, n + 1)
+    background = Grid.from_node_array(
+        np.stack(np.meshgrid(a, a, np.linspace(0.0, 2.0, 11), indexing="ij")),
+        box_sides((n, n, 10), k_min="symmetry", k_max="symmetry",
+                  **dict.fromkeys(("i_min", "i_max", "j_min", "j_max"), "farfield")))
+    atlas = build_atlas(assign_conditions(as_mesh((background, ring)),
+                                          {**kinds("farfield", "overset", "wall"), "symmetry": "symmetry"}))
+    x = np.asarray(background.centres)
+    state = status(atlas)[tuple(atlas.windows[0])]
+    assert np.all(state[np.hypot(x[0], x[1]) < 0.45] == 0) and np.all(state[np.hypot(x[0], x[1]) > 1.6] == 1)
+    assert atlas.fringe.mirror is not None
+    X = np.asarray(atlas.grid.centres)
+    q = jnp.asarray(np.stack([1.0 + 0.1 * X[0], 0.2 * X[1], 0.3 * X[0], 0.4 * X[2], 2.0 + 0.1 * X[1]]))
+    got = np.asarray(bc.fill_fringe(jnp.where(atlas.interior, q, jnp.nan), atlas)).reshape(5, -1)
+    low = atlas.fringe.cells[X[2].ravel()[atlas.fringe.cells] < 1.0]
+    assert np.abs(got[:, low] - np.asarray(q).reshape(5, -1)[:, low]).max() < 1e-12
 
 
 def solve(n: int, fields):

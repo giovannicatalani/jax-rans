@@ -41,8 +41,8 @@ import numpy as np
 from ..geometry.elements import Element, chord_fraction, corners, cove_lip, nearest_on, surface, turning
 from .blocking import (Block, arc_length, cell_areas, chain_nodes, chain_values, distribute, fill, hermite,
                        raw_blocks, smooth, solve_counts)
-from .cgns import RawBlock
-from .generate import geometric, march, march_to, vinokur
+from .cgns import Declared, RawBlock
+from .generate import cartesian, geometric, march, march_to, vinokur
 
 FAMILIES = {("main", "flap"): "main_flap", ("slat", "main"): "slat_main",
             ("slat", "main", "flap"): "slat_main_flap"}
@@ -119,6 +119,7 @@ class Settings:
     gap_cells: int = 16
     even_cells: int = 4
     base_blocks: bool = False
+    background_spacing: float | None = None
 
     @property
     def nj(self) -> int:
@@ -157,7 +158,8 @@ def cells_for(length: float, ds0: float, ds1: float, growth: float = GROWTH) -> 
 
 def _points(elements, skip: int | None = None) -> np.ndarray:
     """The contour points of the elements ``(n, 2)`` (but element ``skip``'s)."""
-    return np.concatenate([np.stack([e.airfoil.x, e.airfoil.y], 1) for j, e in enumerate(elements) if j != skip])
+    points = [np.stack([e.airfoil.x, e.airfoil.y], 1) for j, e in enumerate(elements) if j != skip]
+    return np.concatenate(points) if points else np.zeros((0, 2))
 
 
 # --- The wall loop of an element -------------------------------------------------------
@@ -245,7 +247,7 @@ def _walls(elements: list[Element]) -> list[_Wall]:
             marks["lip"] = _surface_point(e, float(np.clip(ahead - 0.1, 0.5, 0.95)), upper=False)
         if k == 0:
             marks["a"] = _surface_point(e, FRONT_FRACTION, upper=True)
-            if chord_fraction(e, _Wall(e, marks).at("lip")[None])[0] > 2.0 * FRONT_FRACTION:
+            if "lip" not in marks or chord_fraction(e, _Wall(e, marks).at("lip")[None])[0] > 2.0 * FRONT_FRACTION:
                 marks["b"] = _surface_point(e, FRONT_FRACTION, upper=False)
         else:
             marks["g"] = nearest_on(e, elements[k - 1].trailing_edge)[0]
@@ -345,15 +347,15 @@ def graph(walls: list[_Wall]) -> list[Block]:
 # --- Near-wall layers ------------------------------------------------------------------------
 
 
-def _layer_thickness(walls, k: int, points: np.ndarray, s: np.ndarray,
-                     settings: Settings) -> tuple[np.ndarray, np.ndarray]:
+def _layer_thickness(walls, k: int, points: np.ndarray, s: np.ndarray, settings: Settings,
+                     concave_fraction: float = LAYER_CONCAVE_FRACTION) -> tuple[np.ndarray, np.ndarray]:
     """Per wall node: ``layer_thickness`` capped at ``LAYER_GAP_FRACTION`` of
-    the distance to the other elements and ``LAYER_CONCAVE_FRACTION`` of the
+    the distance to the other elements and ``concave_fraction`` of the
     concave radius, slope-limited along the loop; and how concave the wall is
     within ``layer_thickness`` of each node (its turning there over a right
     angle, at most 1)."""
     others = _points([w.element for w in walls], skip=k)
-    d = np.min(np.hypot(points[:, None, 0] - others[None, :, 0], points[:, None, 1] - others[None, :, 1]), axis=1)
+    d = np.min(np.hypot(points[:, None, 0] - others[None, :, 0], points[:, None, 1] - others[None, :, 1]), axis=1, initial=np.inf)
     t = np.minimum(settings.layer_thickness, LAYER_GAP_FRACTION * d)
     P = walls[k].perimeter
     ds = np.diff(np.concatenate([s, [s[0] + P]]))
@@ -368,7 +370,7 @@ def _layer_thickness(walls, k: int, points: np.ndarray, s: np.ndarray,
     w = 2.0 * np.maximum(ds, np.roll(ds, 1))
     turn = np.interp(s + w, ext_s, ext_h) - np.interp(s - w, ext_s, ext_h)
     concave = turn > 0.0
-    t[concave] = np.minimum(t[concave], LAYER_CONCAVE_FRACTION * 2.0 * w[concave] / turn[concave])
+    t[concave] = np.minimum(t[concave], concave_fraction * 2.0 * w[concave] / turn[concave])
     wide = settings.layer_thickness
     bend = np.interp(s + wide, ext_s, ext_h) - np.interp(s - wide, ext_s, ext_h)
     return _slope_limited(t, ds), np.clip(bend / (0.5 * np.pi), 0.0, 1.0)
@@ -400,7 +402,7 @@ def _layer_estimate(walls, k: int, landmark: str, settings: Settings) -> tuple[f
     wall = walls[k]
     p = wall.at(landmark)
     others = _points([w.element for w in walls], skip=k)
-    thick = min(settings.layer_thickness, LAYER_GAP_FRACTION * float(np.min(np.hypot(*(others - p).T))))
+    thick = min(settings.layer_thickness, LAYER_GAP_FRACTION * float(np.min(np.hypot(*(others - p).T), initial=np.inf)))
     _thick_enough(wall, thick, p, settings)
     return thick, float(np.diff(geometric(settings.nj, settings.wall_spacing, thick))[-1])
 
@@ -485,17 +487,18 @@ class _Layer:
             yield _edge(k, a, b), slice(i0, (i1 if i1 > i0 else n) + 1)
 
 
-def _smoothing(concave: np.ndarray, fan: np.ndarray, heights: np.ndarray, cell: np.ndarray) -> np.ndarray:
+def _smoothing(concave: np.ndarray, fan: np.ndarray, heights: np.ndarray, cell: np.ndarray,
+               concave_smoothing: float = CONCAVE_SMOOTHING) -> np.ndarray:
     """The marching's smoothing per node and step ``(n, nj)``: from zero at the
     wall (the first steps orthogonal to it) to the default a wall cell out,
-    ``1 + CONCAVE_SMOOTHING`` times it where the wall is concave (``concave``
+    ``1 + concave_smoothing`` times it where the wall is concave (``concave``
     in [0, 1]: hyperbolic marching folds into a concave corner unless its
     steps are smoothed there; Chan and Steger, Appl. Math. Comput. 51 (1992)
     181-205); the default from the wall on where a convex corner fans
     (``fan``: the lines leaving it cross unless smoothed from the first step)."""
     ramp = np.clip(heights[:, :-1] / cell[:, None], 0.0, 1.0)
     wall = np.where(fan, MARCH_SMOOTHING, 0.0)[:, None]
-    outer = MARCH_SMOOTHING * (1.0 + CONCAVE_SMOOTHING * concave[:, None])
+    outer = MARCH_SMOOTHING * (1.0 + concave_smoothing * concave[:, None])
     return wall + ramp * (outer - wall)
 
 
@@ -505,7 +508,8 @@ def _folded(nodes: np.ndarray) -> np.ndarray:
     return np.flatnonzero(np.any(np.sign(area) != np.sign(np.median(area)), axis=1))
 
 
-def _layer(walls, k: int, counts: dict, settings: Settings) -> _Layer:
+def _layer(walls, k: int, counts: dict, settings: Settings, concave_fraction: float = LAYER_CONCAVE_FRACTION,
+           concave_smoothing: float = CONCAVE_SMOOTHING) -> _Layer:
     """Element ``k``'s layer, marched; where its cells fold (marching into a
     concave corner), the thickness is halved round the fold and the layer
     marched again; then the first cell re-marched to the wall spacing.
@@ -518,7 +522,7 @@ def _layer(walls, k: int, counts: dict, settings: Settings) -> _Layer:
     s, index = _wall_nodes(walls, k, counts, settings)
     line = wall.points(s)
     ds = np.diff(np.concatenate([s, [s[0] + wall.perimeter]]))
-    t, concave = _layer_thickness(walls, k, line, s, settings)
+    t, concave = _layer_thickness(walls, k, line, s, settings, concave_fraction)
     corner = np.flatnonzero(turning(line, closed=True) < -np.radians(30.0))   # convex: a sharp TE too
     fan = np.zeros(len(line), dtype=bool)
     fan[(corner[:, None] + np.arange(-2, 3)[None, :]).ravel() % len(line)] = True
@@ -526,7 +530,7 @@ def _layer(walls, k: int, counts: dict, settings: Settings) -> _Layer:
         _thick_enough(wall, float(t.min()), line[np.argmin(t)], settings)
         heights = np.stack([geometric(settings.nj, settings.wall_spacing, ti) for ti in t])
         steps = np.diff(heights, axis=1)
-        eps = _smoothing(concave, fan, heights, np.minimum(ds, np.roll(ds, 1)))
+        eps = _smoothing(concave, fan, heights, np.minimum(ds, np.roll(ds, 1)), concave_smoothing)
         nodes = march(line, steps, periodic=True, smoothing=eps)
         wrong = _folded(nodes)
         if not wrong.size:
@@ -847,3 +851,56 @@ def multi_element(elements: list[Element], settings: Settings) -> tuple[list[Raw
     raw.append(RawBlock(ring[..., 0].copy(), ring[..., 1].copy(), name="ring"))
     cells = int(sum((b.x.shape[0] - 1) * (b.x.shape[1] - 1) for b in raw))
     return raw, {"family": name, "blocks": len(raw), "cells": cells}
+
+
+# --- Overset: one layer per element over a background ----------------------------------------
+
+BACKGROUND_MARGIN = (0.15, 0.15)
+"""The fine box of an overset background reaches this far beyond the elements,
+in section extents: ahead and to the sides, and behind (their wakes)."""
+
+
+OVERSET_SMOOTHING = 800.0
+"""``CONCAVE_SMOOTHING`` of an overset layer. It must keep about four background
+cells of thickness everywhere, concave corners too, or the background's fringe
+there has no donors; so it is not thinned by the wall's concave radius, and
+smoothed harder instead (30P30N, main element's cove step: 0.014 thick, 0.006
+with a point-matched layer's settings, of the 0.025 asked for; at 400 it folds
+there on 100 cells per chord, at 800 on none from 80 to 225. From 0.03 on it
+folds whatever the smoothing)."""
+
+
+def element_layer(element: Element, settings: Settings) -> np.ndarray:
+    """One element's O-layer ``(n + 1, nj + 1, 2)``, built without looking at
+    the others: moving the element moves its layer. Where another element is
+    in the way, hole cutting takes the cells away."""
+    walls = _walls([element])
+    wall = walls[0]
+    thick, step = _layer_estimate(walls, 0, "tip", settings)
+    counts = {}
+    for a, b, s0, s1 in wall.pieces():
+        n = 0.5 * np.pi * thick / step if "tip" in (a, b) and wall.base else (s1 - s0) * settings.cells_per_chord
+        counts[_edge(0, a, b)] = _even(n, settings.even_cells)
+    try:
+        return _layer(walls, 0, counts, settings, np.inf, OVERSET_SMOOTHING).nodes
+    except ValueError as error:
+        raise ValueError(f"{error}; ask for a thinner layer_thickness than {settings.layer_thickness:g}") from None
+
+
+def overset_elements(elements: list[Element], settings: Settings,
+                     layers: list[np.ndarray] | None = None) -> list[RawBlock]:
+    """Each element's layer, ``layer_thickness`` thick, over one Cartesian
+    background: ``background_spacing`` in a box round the section and its near
+    wake, stretched to ``far_field``. The outermost layer cells should be
+    about the background's size, and a layer reach past the middle of a gap or
+    leave four background cells there. ``layers``: already built, one per
+    element (default: ``element_layer`` of each)."""
+    points = _points(elements)
+    low, high = points.min(axis=0), points.max(axis=0)
+    side, behind = np.array(BACKGROUND_MARGIN) * (high[0] - low[0])
+    x, y = cartesian(tuple(low - side), (high[0] + behind, high[1] + side), settings.background_spacing,
+                     settings.far_field, multiple=settings.even_cells)
+    layers = [element_layer(e, settings) for e in elements] if layers is None else layers
+    return [RawBlock(n[..., 0].copy(), n[..., 1].copy(), (Declared("j_max", 0, len(n) - 1, "overset"),), f"layer{k}")
+            for k, n in enumerate(layers)] \
+        + [RawBlock(x, y, name="background")]

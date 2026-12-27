@@ -51,6 +51,22 @@ def primitive_from_conservative(U: Array, gamma: float, dim: int) -> Array:
     return jnp.concatenate([q, U[Rows(dim).nu:] / U[RHO]], axis=0)
 
 
+def with_fringe(U: Array, atlas: Atlas, gamma: float) -> Array:
+    """A solution with its overset fringe cells interpolated (the solver
+    leaves them at the freestream): what is written out, carried to a finer
+    grid or integrated. ``U`` itself when the grids do not overlap."""
+    if atlas.fringe is None:
+        return U
+    components = atlas.components
+    rows = Rows(components)
+    q = bc.fill_fringe(primitive_from_conservative(U, gamma, components), atlas)
+    filled = primitive_to_conservative(*split(q[:rows.n_flow], components), gamma)
+    filled = jnp.concatenate([filled, q[rows.n_flow:] * q[RHO]], axis=0)
+    cells = atlas.fringe.cells
+    flat = U.reshape(U.shape[0], -1)
+    return flat.at[:, cells].set(filled.reshape(flat.shape)[:, cells]).reshape(U.shape)
+
+
 def block_residual(
     padded: Array, grid: Grid, centres: Array | None, distance: Array | None, *,
     flux: Callable, limiter: Callable, gamma: float, n_ghost: int, first_order: bool,

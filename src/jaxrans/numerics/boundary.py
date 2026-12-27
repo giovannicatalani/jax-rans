@@ -269,7 +269,13 @@ def fill_fringe(q: Array, atlas: Atlas) -> Array:
     if atlas.fringe is None:
         return q
     flat = q.reshape(q.shape[0], -1)
-    values = jnp.sum(jnp.asarray(atlas.fringe.weights, dtype=q.dtype) * flat[:, atlas.fringe.donors], axis=1)
+    donors = flat[:, atlas.fringe.donors]
+    if atlas.fringe.mirror is not None:
+        normal = jnp.asarray(atlas.fringe.mirror, dtype=q.dtype)
+        rows = slice(1, 1 + normal.shape[0])
+        along = jnp.sum(donors[rows] * normal, axis=0)
+        donors = donors.at[rows].add(-2.0 * along * normal)
+    values = jnp.sum(jnp.asarray(atlas.fringe.weights, dtype=q.dtype) * donors, axis=1)
     return flat.at[:, atlas.fringe.cells].set(values).reshape(q.shape)
 
 
