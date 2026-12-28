@@ -22,10 +22,13 @@ numerics/     residual, reconstruction, limiters, Riemann solvers, gradients,
 physics/      Euler, Navier-Stokes and SA pointwise functions
 mesh/         blocks and metrics (2D and 3D), meshes (patches, bodies, wall distance),
               the atlas (all blocks packed into one array; atlas3d in 3D),
+              overset grids (overset: hole cutting and donors; sharedwalls: one skin
+              described by several grids),
               Plot3D and CGNS readers, assembly (interfaces and patch names; assemble3d),
               3D sides (block3d: rectangles, O seams, poles), grid generation, quality,
               coarsening (grid sequencing: every other node, the solution carried back)
-geometry/     airfoil coordinates: file readers, NACA 4-digit, splines
+geometry/     airfoil coordinates: file readers, NACA 4-digit, splines; point searches
+              (search: in cells, inside surfaces, nearest on walls)
 core/         state, configuration, constants, linear algebra (block-tridiagonal:
               cyclic reduction, Thomas as its reference)
 ```
@@ -56,8 +59,8 @@ the registry, and if it needs a new case key, add one line to
 | limiters, `numerics/limiters.py` | `minmod` (default), `van_albada`, `none` |
 | Runge-Kutta schemes, `solvers/explicit.py` | `euler`, `rk4_jameson`, `rk5_jameson` (default) |
 | preconditioners, `solvers/preconditioners.py` | `line_j` (default), `none` |
-| grid sources, `case/domain.py` | `o_grid`, `c_grid`, `file` |
-| boundary conditions, `numerics/boundary.py` | `slip_wall`, `no_slip_wall`, `symmetry`, `far_field`, `inflow_total`, `outflow_static` |
+| grid sources, `case/domain.py` | `o_grid`, `c_grid`, `multi_element`, `overset_elements`, `file` |
+| boundary conditions, `numerics/boundary.py` | `slip_wall`, `no_slip_wall`, `symmetry`, `far_field`, `inflow_total`, `outflow_static`, `overset` |
 | far-field models, `numerics/boundary.py` | `freestream` (default), `point_vortex` |
 
 The reasons behind the defaults, and the alternatives that were tried and

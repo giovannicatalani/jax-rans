@@ -73,8 +73,8 @@ CASE: dict[str, tuple[Key, ...]] = {
     ),
     "domain": (
         Key("grid", "string", REQUIRED, "where the grid comes from: generated round one airfoil "
-            "(`o_grid`, `c_grid`) or round a slat, main element and flap (`multi_element`, point-matched blocks; `overset_elements`, a grid per element over a background, "
-            "holes cut automatically), or read from a file",
+            "(`o_grid`, `c_grid`) or round a slat, main element and flap (`multi_element`, point-matched blocks; "
+            "`overset_elements`, a grid per element over a background, holes cut automatically), or read from a file",
             choices=_sorted(GRIDS)),
         Key("airfoil", "string", None, "`naca` + 4 digits (closed trailing edge; `naca0012_blunt` for the "
             "standard open one), or a coordinate file (Selig, Lednicer, two columns or a one-element `.hug`), scaled to unit chord",

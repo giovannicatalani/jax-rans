@@ -40,7 +40,8 @@ python validation/compare_30p30n.py RESULT_DIR                                  
 
 Overset grids: `overset_naca0012.py` (an airfoil's grid against the same grid cut
 in two, and over a background), `overset_wing.py` (a wing's grid against its inner
-part over a background), the case `overset_30p30n_a5p5`, and
+part over a background), `overset_wingbody.py` (the DPW-6 wing-body, eight
+grids sharing one skin), the case `overset_30p30n_a5p5`, and
 `highlift_envelope.py --overset` (a flap swept without remeshing). Their accuracy
 is still being measured; they are not in the table above.
 

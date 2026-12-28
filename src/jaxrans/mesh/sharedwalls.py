@@ -30,6 +30,8 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.spatial import cKDTree
 
+from ..geometry.search import nearest_on_quads
+
 NEAR = 0.25
 """Two walls are one skin if closer than this fraction of the wall cell's size."""
 
@@ -42,14 +44,9 @@ ALIKE = 0.7
 FADE = 40.0
 """The shift is gone at this many times its length from the wall (whole up to half of it)."""
 
-INSIDE = 0.25
-"""Turns of the walls round a point from which it is inside: 0 outside, 1 deep inside, but only 1/2 on a
-piece of skin another body covers (the fuselage under a wing's root, whose own wall is open there)."""
-
 LIFT = 0.3
 """Whether a cell is inside a body is asked at least this far off its own wall, in wall cells."""
 
-CANDIDATES = 12
 SAMPLES = 4
 """Points per direction of a wall face at which the pieces of wall over it are counted."""
 
@@ -141,107 +138,6 @@ class SharedWalls:
         out = np.zeros(len(self.size))
         out[counted] = (1.0 / pieces).reshape(len(kept.size), -1).mean(axis=1)
         return out
-
-
-def nearest_on_quads(points: np.ndarray, quads: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The nearest point ``(m, 3)`` of the bilinear faces ``quads (n, 4, 3)``,
-    and its face. The face is found on its two triangles, the point on the
-    face itself, the surface cells and donors see: on a twisted face the two
-    differ by more than the first cell's height."""
-    tree = cKDTree(quads.mean(axis=1))
-    k = min(CANDIDATES, len(quads))
-    out, which = np.empty(points.shape), np.empty(len(points), dtype=int)
-    for part in np.array_split(np.arange(len(points)), len(points) // 50_000 + 1):
-        near = tree.query(points[part], k, workers=-1)[1].reshape(len(part), k)
-        p, row = points[part], np.arange(len(part))
-        best, face = np.full(len(part), np.inf), np.zeros(len(part), dtype=int)
-        for corners in ([0, 1, 2], [0, 2, 3]):
-            t = quads[near][:, :, corners]
-            d = np.linalg.norm(nearest_on_triangles(p[:, None], t[:, :, 0], t[:, :, 1], t[:, :, 2]) - p[:, None], axis=2)
-            j = np.argmin(d, axis=1)
-            face = np.where(d[row, j] < best, near[row, j], face)
-            best = np.minimum(best, d[row, j])
-        out[part], which[part] = nearest_on_bilinear(p, quads[face]), face
-    return out, which
-
-
-def nearest_on_bilinear(p: np.ndarray, quads: np.ndarray, iterations: int = 8) -> np.ndarray:
-    """The nearest point ``(m, 3)`` to ``p`` on each face ``quads (m, 4, 3)``: Gauss-Newton in its coordinates."""
-    a, b, c, d = np.moveaxis(quads, 1, 0)
-    e, f, g = b - a, d - a, a - b + c - d                          # a + u e + v f + u v g
-    dot = lambda x, y: np.sum(x * y, axis=1)  # noqa: E731
-    u, v = np.full(len(p), 0.5), np.full(len(p), 0.5)
-    at = lambda u, v: a + u[:, None] * e + v[:, None] * f + (u * v)[:, None] * g  # noqa: E731
-    for _ in range(iterations):
-        r, su, sv = p - at(u, v), e + v[:, None] * g, f + u[:, None] * g
-        uu, vv, uv, ru, rv = dot(su, su), dot(sv, sv), dot(su, sv), dot(r, su), dot(r, sv)
-        det = np.maximum(uu * vv - uv * uv, 1e-300)
-        u = np.clip(u + (vv * ru - uv * rv) / det, 0.0, 1.0)
-        v = np.clip(v + (uu * rv - uv * ru) / det, 0.0, 1.0)
-    return at(u, v)
-
-
-def nearest_on_triangles(p, a, b, c) -> np.ndarray:
-    """The nearest point of each triangle ``a b c`` to ``p``, all ``(..., 3)``
-    broadcast (Ericson, *Real-Time Collision Detection*, 2005, 5.1.5)."""
-    dot = lambda u, v: np.sum(u * v, axis=-1)  # noqa: E731
-    ab, ac = b - a, c - a
-    n = np.cross(ab, ac)
-    nn = np.maximum(dot(n, n), 1e-300)
-    ap = p - a
-    v, w = dot(np.cross(ap, ac), n) / nn, dot(np.cross(ab, ap), n) / nn
-    inside = (v >= 0.0) & (w >= 0.0) & (v + w <= 1.0)
-    out = a + v[..., None] * ab + w[..., None] * ac
-    best = np.where(inside, 0.0, np.inf)
-    for s, e in ((a, b), (b, c), (c, a)):
-        edge = e - s
-        t = np.clip(dot(p - s, edge) / np.maximum(dot(edge, edge), 1e-300), 0.0, 1.0)
-        x = s + t[..., None] * edge
-        d = dot(p - x, p - x)
-        closer = ~inside & (d < best)
-        best = np.where(closer, d, best)
-        out = np.where(closer[..., None], x, out)
-    return out
-
-
-def clustered_winding(points: np.ndarray, triangles: np.ndarray, weight: np.ndarray, leaf: int = 16,
-                      far: float = 3.0) -> np.ndarray:
-    """``sum_t weight_t omega_t / 4 pi`` at each point, ``omega`` the solid
-    angle of triangle ``t``, positive seen from behind. A cluster further than
-    ``far`` times its radius counts as its dipole ``A . r / |r|^3``; a nearer
-    one is halved, down to ``leaf`` triangles, which are summed exactly."""
-    out = np.zeros(len(points))
-    mid = triangles.mean(axis=1)
-    area = 0.5 * np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-    stack = [(np.arange(len(triangles)), np.arange(len(points)))]
-    while stack:
-        c, asked = stack.pop()
-        if not len(asked) or not len(c):
-            continue
-        x = mid[c].mean(axis=0)
-        radius = np.linalg.norm(triangles[c] - x, axis=2).max()
-        r = x - points[asked]
-        d = np.einsum("nd,nd->n", r, r)
-        away = d > (far * radius) ** 2
-        out[asked[away]] += r[away] @ (weight[c, None] * area[c]).sum(axis=0) / (d[away] * np.sqrt(d[away]))
-        near = asked[~away]
-        if len(c) > leaf:
-            c = c[np.argsort(mid[c, np.argmax(np.ptp(mid[c], axis=0))], kind="stable")]
-            stack += [(c[:len(c) // 2], near), (c[len(c) // 2:], near)]
-            continue
-        for part in np.array_split(near, len(near) * len(c) // 2_000_000 + 1):
-            out[part] += solid_angles(points[part], triangles[c]) @ weight[c]
-    return out / (4.0 * np.pi)
-
-
-def solid_angles(points: np.ndarray, triangles: np.ndarray) -> np.ndarray:
-    """``(n, m)``: van Oosterom and Strackee, IEEE Trans. Biomed. Eng. 30, 1983,
-
-        tan(omega / 2) = a.(b x c) / (|a||b||c| + (a.b)|c| + (b.c)|a| + (c.a)|b|)."""
-    a, b, c = (triangles[:, k] - points[:, None] for k in range(3))
-    dot = lambda u, v: np.einsum("nmi,nmi->nm", u, v)  # noqa: E731
-    la, lb, lc = np.sqrt(dot(a, a)), np.sqrt(dot(b, b)), np.sqrt(dot(c, c))
-    return 2.0 * np.arctan2(dot(a, np.cross(b, c)), la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb)
 
 
 class Views:

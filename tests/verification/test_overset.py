@@ -24,11 +24,12 @@ import pytest
 
 from jaxrans.core.config import FlowConditions, ImplicitConfig, NumericsConfig
 from jaxrans.core.state import primitive_to_conservative, split
+from jaxrans.geometry.search import containing, multilinear_weights, winding_number
 from jaxrans.mesh.atlas import build_atlas
 from jaxrans.mesh.block import Grid, Interface, rectangle_sides
 from jaxrans.mesh.block3d import InterfaceRect, box_sides
 from jaxrans.mesh.mesh import as_mesh, assign_conditions
-from jaxrans.mesh.overset import containing, multilinear_weights, status, winding_number
+from jaxrans.mesh.overset import status
 from jaxrans.numerics import boundary as bc
 from jaxrans.numerics.residual import make_residual, primitive_from_conservative
 from jaxrans.solvers import implicit
@@ -269,8 +270,6 @@ def test_a_case_with_overset_grids_runs(tmp_path) -> None:
     write_cgns(tmp_path / "grid.cgns", mesh_zones(mesh), cell_dim=2, physical_dim=2, families=mesh_families(mesh))
     (tmp_path / "case.json").write_text(json.dumps({
         "general": {"case_name": "cylinder"}, "domain": {"grid": "file", "file": "grid.cgns"},
-        "boundary_conditions": {"wall": {"type": "no_slip_wall"}, "farfield": {"type": "far_field"},
-                                "overset": {"type": "overset"}},
         "freestream": {"mach": 0.2, "alpha_deg": 0.0, "reynolds": 20.0}}))
     (tmp_path / "numerical.json").write_text(json.dumps({
         "time_integration": {"solver": "implicit"},

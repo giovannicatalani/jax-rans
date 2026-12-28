@@ -34,6 +34,7 @@ its derivatives in the browser:
 - [Your own airfoil](own-airfoil.md)
 - [A multi-element airfoil](multi-element.md)
 - [A 3D wing](wing-3d.md)
+- [Overset grids](overset.md)
 - [A swept wing section (2.5D)](swept.md)
 - [Boundary conditions](boundary-conditions.md)
 

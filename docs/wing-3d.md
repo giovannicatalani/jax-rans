@@ -236,8 +236,8 @@ jaxrans run examples/onera_m6_sa --set case.domain.file=data/grids/onera_m6/om6_
 
 ## 9. Limits
 
-- Point-matched blocks only (no overset or patched interfaces); one body; a
-  pole must close round a seam of its own block. No 3D grid generation.
+- Blocks meet node to node or overlap ([overset grids](overset.md)); no patched
+  interfaces. A pole must close round a seam of its own block. No 3D grid generation.
 - `scripts/plotting.py` draws 2D results only (`scripts/plot_wing.py` for wings).
 - The far field is plain characteristic (no point-vortex correction in 3D):
   put it far away, as here (100 chords).

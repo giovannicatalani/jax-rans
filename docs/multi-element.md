@@ -15,7 +15,9 @@ to get one:
 
 The generator is not a general mesher: it only fits sections arranged the way
 it expects, and refuses the others. For those, such as a double-slotted flap
-or a Krueger flap, use your own grid.
+or a Krueger flap, use your own grid. To move a slat or a flap over many
+settings, or where the template refuses, there are also
+[overset grids](overset.md), generated from the same coordinates.
 
 **Start high-lift cases from the freestream** (no `grid_sequencing`): on
 coarsened 30P30N grids the flow settled separated (CL 1.5 to 1.6, CD 0.3 to
@@ -236,7 +238,7 @@ on 64k cells, 2.8756 on 261k.
 - **Blocks meet node to node.** Interfaces are found by matching coincident
   block faces, so no connectivity file is needed, but the nodes on both sides
   of an interface must coincide. Non-matching (patched) interfaces are not
-  supported.
+  supported; blocks may overlap instead ([overset grids](overset.md)).
 - **Every wall closes round its body**, and the outer boundary closes round
   everything.
 

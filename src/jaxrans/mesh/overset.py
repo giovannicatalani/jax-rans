@@ -8,12 +8,20 @@ O-grid, a background box); components overlap freely. Every cell of a block is
   ``atlas.fringe`` (applied by ``numerics.boundary.fill_fringe``);
 * **hole**: never read by a field cell (inside a body, or covered by a better grid).
 
-**Hole cutting** (``connect`` without ``holes``) is implicit: where grids
-overlap the thinnest cell is solved. A cell is *covered* when its centre lies
-in a thinner cell of another component; cells inside a body are found by the
-winding number of the body's wall. Neither may leave a fringe cell without
-donors, so the solved region then grows: a fringe cell's donors are solved
-if they can be, else the cell itself is, until every one is served.
+**Hole cutting** (``connect`` without ``holes``), in this order:
+
+1. cells inside a body are out: the winding number of the body's wall;
+2. a cell is *covered*, not solved, when its centre lies in a thinner cell of
+   another component; at like thickness (``LIKE``) a grid with a wall is
+   solved rather than one without. Wall cells are always solved, unless
+   another grid solves the same skin;
+3. the solved region grows until every fringe cell is served: a fringe
+   cell's donors are solved if they can be, else the cell itself is;
+4. a cell left without donors takes the nearest point of one up to
+   ``BEYOND`` cells away; if there is none it is an orphan, and an error.
+
+In 3D several components may describe one skin (a wing, a fuselage and the
+collar round their junction): ``mesh/sharedwalls.py``.
 
 A field cell must never read a hole, nor a ghost beyond an ``overset`` side.
 The operators read, from a cell, two cells along each index direction (MUSCL)
@@ -43,16 +51,19 @@ from itertools import product
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-from scipy.spatial import cKDTree
 
+from ..geometry.search import clustered_winding, containing, winding_number
 from .atlas import Atlas, Fringe
 from .block import Boundary
 from .mesh import Mesh
-from . import sharedwalls
-from .sharedwalls import SharedWalls, Views, clustered_winding, solid_angles
+from .sharedwalls import SharedWalls, Views
 
-INSIDE = 1e-9
-"""Tolerance on ``0 <= xi <= 1``, in the donor's own coordinates."""
+INSIDE = 0.5
+"""Turns of a body's wall round a point from which it is inside (1 inside a closed wall, 0 outside)."""
+
+INSIDE_SHARED = 0.25
+"""The same where several grids describe the wall: only 1/2 on a piece of skin another body covers (the fuselage
+under a wing's root, whose own wall is open there)."""
 
 COARSER = 10.0
 """Donors at most this much thicker than the cell they serve, where it can be solved itself instead."""
@@ -66,9 +77,6 @@ in a solvable cell, but not between the centres of solvable ones."""
 
 LIKE = 1.5
 """Cells of two grids are alike if their thicknesses are within this factor."""
-
-BOXES = 50_000
-"""Boxes searched at once by ``containing`` (bounds memory)."""
 
 
 def is_overset(mesh: Mesh) -> bool:
@@ -101,19 +109,9 @@ def connect(atlas: Atlas, holes=None) -> Atlas:
     """
     if atlas.g < 2:
         raise ValueError("overset grids need an atlas with 2 ghost layers")
-    blocks, component = atlas.interior.ravel(), _component_of_cells(atlas)
+    component = _component_of_cells(atlas)
     views = _views(atlas, component) if holes is None else None
-    if views is not None:
-        hole = _inside_shared(atlas, views, component)
-    elif holes is None:
-        hole = _inside_bodies(atlas, component)
-    else:
-        if len(holes) != len(atlas.mesh):
-            raise ValueError(f"{len(holes)} hole masks for {len(atlas.mesh)} blocks")
-        hole = np.zeros(atlas.shape, dtype=bool)
-        for window, mask in zip(atlas.windows, holes):
-            hole[tuple(window)] = mask
-        hole = hole.ravel()
+    blocks, hole = atlas.interior.ravel(), _holes(atlas, component, views, holes)
     solvable = blocks & ~hole & ~_stencil_touches(_unusable(atlas, hole), atlas.shape)
     field = solvable.copy()
     if holes is None:
@@ -122,36 +120,35 @@ def connect(atlas: Atlas, holes=None) -> Atlas:
         kept = atlas.walls.cell[~same[atlas.walls.cell]]          # unless the same skin is solved by another grid
         field[kept] = solvable[kept]
     others = np.flatnonzero(blocks & ~hole & ~field)              # field cells are never interpolated
-    rows, seen, all_donors, all_weights = _candidates(atlas, component, others, solvable, views)
-    fringe, donors, weights, chosen = _serve(atlas.shape, field, solvable, others, (rows, all_donors, all_weights))
+    found = _candidates(atlas, component, others, solvable, views)
+    fringe, chosen = _serve(atlas.shape, field, solvable, others, found)
     if views is None and np.any(~field[atlas.walls.cell]):
         raise ValueError(f"{int(np.sum(~field[atlas.walls.cell]))} wall faces lie on hole or fringe cells: "
-                         f"overlapping walls are not supported")
-    orphans, beside = donors[0] < 0, 0
-    if orphans.any():
-        lost = np.searchsorted(others, fringe[orphans])
-        more = _candidates(atlas, component, others[lost], solvable, views, BEYOND)
-        rows, seen, donors, weights = (np.concatenate(v) for v in zip(
-            (rows, seen, all_donors, all_weights), (lost[more[0]], *more[1:])))
-        order = np.argsort(rows, kind="stable")
-        rows, seen, donors, weights = rows[order], seen[order], donors[order], weights[order]
-        fringe, donors, weights, chosen = _serve(atlas.shape, field, solvable, others, (rows, donors, weights))
-        orphans = donors[0] < 0
-        beside = int(np.isin(fringe[~orphans], others[lost]).sum())
-    if orphans.any():
-        where = np.asarray(atlas.grid.centres).reshape(atlas.dim, -1)[:, fringe[orphans]]
-        shown = "; ".join("(" + ", ".join(f"{x:.4g}" for x in p) + ")" for p in where.T[:5])
-        raise ValueError(f"{int(orphans.sum())} of {len(fringe)} overset fringe cells have no donor (orphans), "
-                         f"at {shown}{' ...' if orphans.sum() > 5 else ''}: the grids must overlap by about "
-                         f"four cells of the coarser one")
+                         f"overlapping walls are supported in 3D only, with automatic holes")
+    beside = 0
+    if np.any(chosen < 0):                                        # once more, with donors a little beside them
+        lost = np.searchsorted(others, fringe[chosen < 0])
+        found = _joined(found, _candidates(atlas, component, others[lost], solvable, views, BEYOND), lost)
+        fringe, chosen = _serve(atlas.shape, field, solvable, others, found)
+        beside = int(np.isin(fringe[chosen >= 0], others[lost]).sum())
+        if np.any(chosen < 0):
+            raise ValueError(_orphans(atlas, fringe, chosen < 0))
+    _, seen, donors, weights = (part[chosen].T for part in found)
     _, normal, reverse = _images(atlas, views is not None)
-    mirror, reverse = normal[:, seen[chosen].T], reverse[seen[chosen].T]
+    mirror, reverse = normal[:, seen], reverse[seen]
     walls = atlas.walls if views is None else replace(
         atlas.walls, weight=views.walls.weights(field[atlas.walls.cell]))
     return replace(atlas, interior=field.reshape(atlas.shape), walls=walls,
                    fringe=Fringe(fringe, donors, weights, mirror if mirror.any() else None,
                                  reverse if reverse.any() else None, beside),
                    lines=_cut(atlas.lines, field))
+
+
+def _orphans(atlas: Atlas, fringe: np.ndarray, lost: np.ndarray) -> str:
+    where = np.asarray(atlas.grid.centres).reshape(atlas.dim, -1)[:, fringe[lost]]
+    shown = "; ".join("(" + ", ".join(f"{x:.4g}" for x in p) + ")" for p in where.T[:5])
+    return (f"{int(lost.sum())} of {len(fringe)} overset fringe cells have no donor (orphans), at {shown}"
+            f"{' ...' if lost.sum() > 5 else ''}: the grids must overlap by about four cells of the coarser one")
 
 
 def status(atlas: Atlas) -> np.ndarray:
@@ -218,6 +215,18 @@ def _cut(lines, field: np.ndarray):
 # --- Hole cutting ---------------------------------------------------------------------
 
 
+def _holes(atlas: Atlas, component: np.ndarray, views: Views | None, given) -> np.ndarray:
+    """The cells inside a body, or those ``given``, one mask per block."""
+    if given is None:
+        return _inside_bodies(atlas, component) if views is None else _inside_shared(atlas, views, component)
+    if len(given) != len(atlas.mesh):
+        raise ValueError(f"{len(given)} hole masks for {len(atlas.mesh)} blocks")
+    hole = np.zeros(atlas.shape, dtype=bool)
+    for window, mask in zip(atlas.windows, given):
+        hole[tuple(window)] = mask
+    return hole.ravel()
+
+
 def _inside_bodies(atlas: Atlas, component: np.ndarray) -> np.ndarray:
     """Cells whose centre lies inside the walls of another component."""
     inside = np.zeros(component.size, dtype=bool)
@@ -236,7 +245,7 @@ def _inside_bodies(atlas: Atlas, component: np.ndarray) -> np.ndarray:
         cells = np.flatnonzero((component >= 0) & (component != label)
                                & np.all((centres >= low) & (centres <= high), axis=1))
         for chunk in np.array_split(cells, len(cells) * len(mine) // 4_000_000 + 1):
-            inside[chunk] |= winding_number(centres[chunk], mine) > 0.5
+            inside[chunk] |= winding_number(centres[chunk], mine) > INSIDE
     return inside
 
 
@@ -289,7 +298,7 @@ def _inside_shared(atlas: Atlas, views: Views, component: np.ndarray) -> np.ndar
     turns = clustered_winding(points, triangles, weight)
     for x, n in _symmetry_planes(atlas, walls.labels):       # the body's image seen from a point: it from the image
         turns += clustered_winding(points - 2.0 * ((points - x) @ n)[:, None] * n, triangles, weight)
-    inside[cells] = turns[region[back]] > sharedwalls.INSIDE
+    inside[cells] = turns[region[back]] > INSIDE_SHARED
     return inside
 
 
@@ -322,19 +331,6 @@ def _reflected(atlas: Atlas, label: int, triangles: np.ndarray) -> np.ndarray:
         image = triangles - 2.0 * ((triangles - x) @ n)[..., None] * n
         triangles = np.concatenate([triangles, image[:, ::-1]])
     return triangles
-
-
-def winding_number(points: np.ndarray, simplices: np.ndarray) -> np.ndarray:
-    """How often a surface turns round each point ``(n, d)``: 1 inside a
-    closed one, 0 outside, a fraction if it is open (Jacobson et al., ACM
-    Trans. Graph. 32(4), 2013). ``simplices (m, d, d)``: segments ``a -> b``,
-    the angles they subtend over ``2 pi``; or triangles, the solid angles over
-    ``4 pi``."""
-    if simplices.shape[1] == 2:
-        p, q = (simplices[:, k] - points[:, None] for k in range(2))
-        angle = np.arctan2(p[..., 0] * q[..., 1] - p[..., 1] * q[..., 0], np.sum(p * q, axis=2))
-        return np.abs(angle.sum(axis=1)) / (2.0 * np.pi)
-    return np.abs(solid_angles(points, simplices).sum(axis=1)) / (4.0 * np.pi)
 
 
 def _extents(atlas: Atlas) -> tuple[np.ndarray, np.ndarray]:
@@ -484,11 +480,18 @@ def _wall_between(centres: np.ndarray, corners: np.ndarray, reverse: np.ndarray)
     return np.concatenate(out)
 
 
+def _joined(found, more, lost: np.ndarray):
+    """``found`` with the candidates ``more`` of the cells ``lost`` after each cell's own."""
+    parts = [np.concatenate(pair) for pair in zip(found, (lost[more[0]], *more[1:]))]
+    order = np.argsort(parts[0], kind="stable")
+    return tuple(part[order] for part in parts)
+
+
 def _serve(shape, field: np.ndarray, solvable: np.ndarray, others: np.ndarray, candidates):
     """Grow ``field`` (in place) until every fringe cell it reads has donors
-    in it: ``(fringe cells (n,), donors (2^d, n), weights (2^d, n), chosen
-    candidate (n,))``, donor -1 for the orphans, which no growth can serve."""
-    rows, donors, weights = candidates
+    in it: ``(fringe cells (n,), chosen candidate (n,))``, -1 for the orphans,
+    which no growth can serve."""
+    rows, _, donors, _ = candidates
     while True:
         read = _stencil_touches(field, shape)[others] & ~field[others]        # the fringe, in `others`
         ready = field[donors].all(axis=1)
@@ -507,75 +510,4 @@ def _serve(shape, field: np.ndarray, solvable: np.ndarray, others: np.ndarray, c
     best, first = np.unique(rows[ready], return_index=True)
     pick = np.full(len(others), -1)
     pick[best] = np.flatnonzero(ready)[first]
-    pick = pick[fringe]
-    donors, weights = np.append(donors, np.full((1, donors.shape[1]), -1), axis=0), \
-        np.append(weights, np.zeros((1, weights.shape[1])), axis=0)
-    return others[fringe], donors[pick].T, weights[pick].T, pick
-
-
-def containing(points: np.ndarray, boxes: np.ndarray, beyond: float = 0.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Every pair of a point of ``points (n, d)`` and a hexahedron of ``boxes
-    (m, 2^d, d)`` that contains it: ``(point, box, weights (pairs, 2^d))``.
-    Corners in ``itertools.product((0, 1), repeat=d)`` order. Exhaustive: the
-    points in the ball round each box are all tried. With ``beyond`` also the
-    points up to that many cells outside, with the weights of the nearest point."""
-    corners = boxes.shape[1]
-    out = [(np.zeros(0, int), np.zeros(0, int), np.zeros((0, corners)))]
-    if len(points) and len(boxes):
-        # Only where the two sets meet: grids overlap over a small part of each.
-        low, high = boxes.min(axis=1), boxes.max(axis=1)
-        slack = (1e-6 + beyond) * (high - low)
-        low, high = low - slack, high + slack
-        kept = np.flatnonzero(np.all((high >= points.min(axis=0)) & (low <= points.max(axis=0)), axis=1))
-        near = np.flatnonzero(np.all((points >= low[kept].min(axis=0, initial=np.inf))
-                                     & (points <= high[kept].max(axis=0, initial=-np.inf)), axis=1))
-        if kept.size and near.size:
-            tree = cKDTree(points[near])
-            for part in np.array_split(kept, len(kept) // BOXES + 1):
-                middle = boxes[part].mean(axis=1)
-                radius = np.linalg.norm(boxes[part] - middle[:, None], axis=2).max(axis=1) * (1.0 + 1e-6 + 2.0 * beyond)
-                found = tree.query_ball_point(middle, radius)
-                which = np.repeat(part, [len(v) for v in found])
-                if not which.size:
-                    continue
-                who = near[np.concatenate([np.asarray(v, dtype=int) for v in found])]
-                keep = np.all((points[who] >= low[which]) & (points[who] <= high[which]), axis=1)
-                who, which = who[keep], which[keep]
-                inside, w = multilinear_weights(points[who], boxes[which], beyond=beyond)
-                out.append((who[inside], which[inside], w[inside]))
-    return tuple(np.concatenate(v) for v in zip(*out))
-
-
-def multilinear_weights(p: np.ndarray, corners: np.ndarray, iterations: int = 20,
-                        beyond: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
-    """Whether ``p (n, d)`` lies in each hexahedron ``corners (n, 2^d, d)``, and
-    the weights ``N_k(xi)`` there, ``(n, 2^d)``: Newton on ``x(xi) = p`` from
-    the centre."""
-    dim = p.shape[1]
-    bits = np.array(list(product((0, 1), repeat=dim)), dtype=float)              # (2^d, d)
-
-    def factors(xi):
-        return np.where(bits == 1.0, xi[:, None, :], 1.0 - xi[:, None, :])        # (n, 2^d, d)
-
-    origin = corners[:, :1]
-    x, target = corners - origin, p - origin[:, 0]                               # local: less round-off
-    size = np.abs(x).max(axis=(1, 2)) + 1e-300
-    xi, left = np.full(p.shape, 0.5), np.arange(len(p))                          # left: not converged yet
-    for _ in range(iterations):
-        y, h = x[left], size[left, None, None]
-        f = factors(xi[left])
-        r = np.einsum("nk,nkd->nd", f.prod(axis=2), y) - target[left]
-        slopes = np.stack([np.prod(np.delete(f, a, axis=2), axis=2) * (2.0 * bits[:, a] - 1.0)
-                           for a in range(dim)], axis=2)                         # dN_k / dxi_a
-        jacobian = np.einsum("nka,nkd->nda", slopes, y)
-        singular = np.abs(np.linalg.det(jacobian / h)) < 1e-14
-        jacobian[singular] = np.eye(dim) * h[singular]
-        new = np.clip(xi[left] - np.linalg.solve(jacobian, r[..., None])[..., 0], -1.0, 2.0)
-        moved = np.abs(new - xi[left]).max(axis=1) > 1e-12
-        xi[left] = new
-        left = left[moved]
-        if not left.size:
-            break
-    solved = np.linalg.norm(np.einsum("nk,nkd->nd", factors(xi).prod(axis=2), x) - target, axis=1) < 1e-10 * size
-    inside = solved & np.all((xi >= -INSIDE - beyond) & (xi <= 1.0 + INSIDE + beyond), axis=1)
-    return inside, factors(np.clip(xi, 0.0, 1.0)).prod(axis=2)
+    return others[fringe], pick[fringe]

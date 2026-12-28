@@ -372,7 +372,7 @@ each choice, grouped by module.
   30P30N L1 ran 2.1x slower per step (chains of 190 cells instead of 66) for
   no convergence gain; only a block's own j-cut (the C-grid wake) is crossed.
 
-## mesh/overset.py (overset grids)
+## mesh/overset.py, mesh/sharedwalls.py, geometry/search.py (overset grids)
 
 - **The fringe is made of block cells, not ghosts.** Two layers of a grid's
   own cells are interpolated, filled before the ghost stages: ghosts beside a
@@ -393,8 +393,8 @@ each choice, grouped by module.
   pressure's lowest (1.73, 1.79, 1.69; the box alone: 1.87, 1.95).
 - **Hole cutting (2D).** A cell is unusable if its centre is inside another
   component's walls (winding number). Where components overlap, the thinner
-  cell (volume over largest face) is solved, except that wall cells are
-  always kept. By volume, a background took over inside the boundary layer of
+  cell (volume over largest face) is solved, except at like thickness (below)
+  and that wall cells are always kept. By volume, a background took over inside the boundary layer of
   the 30P30N's main element: its cells there are thin but long. Two fringe layers
   are then laid round what is solved, and a fringe cell whose donors are not
   all solved promotes them, or itself, to solved until every one is served.
@@ -440,7 +440,7 @@ each choice, grouped by module.
   sought from the triangles gave a receiver up to 29 times its wall distance,
   with nothing to show for it; from their own surface, within 2 %
   (`test_donors_see_the_receivers_wall_distance`).
-- **Under a wing's root the walls turn half round** (`INSIDE`): the wing's own
+- **Under a wing's root the walls turn half round** (`INSIDE_SHARED`): the wing's own
   wall is open there, so fuselage cells beneath it measure 0.49, not 1; in the
   open it is 0. The limit is 1/4.
 - **A donor may not be far thicker than what it serves.** A far-field cell can
@@ -453,7 +453,7 @@ each choice, grouped by module.
   grid's orphans: 9814 of 30159 fringe cells at every 4th node, 13628 of 135028
   at every 2nd, most of them within two cells of the neighbour's edge,
   3848 of 605421 on the whole grid, and none after the two points above and the
-  next. Coarsen across no overlap instead, each grid its own way
+  next. Keep every node across an overlap instead, each grid its own way
   (`validation/overset_wingbody.py --stride`), and keep the background as fine as
   the outer cells of the layers it feeds.
 - **The last orphans take the nearest point of a donor beside them** (`BEYOND`,

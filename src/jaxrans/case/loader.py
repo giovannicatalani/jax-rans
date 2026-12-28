@@ -232,7 +232,8 @@ def _flow(case_doc: dict) -> tuple[FlowConditions, Freestream, list[str]]:
 def default_conditions(flow: FlowConditions) -> dict[str, str]:
     """The condition of a patch the case does not name, by the patch's name."""
     return {"wall": "slip_wall" if flow.inviscid else "no_slip_wall", "farfield": "far_field",
-            "symmetry": "symmetry", "inflow": "inflow_total", "outflow": "outflow_static"}
+            "symmetry": "symmetry", "inflow": "inflow_total", "outflow": "outflow_static",
+            "overset": "overset"}
 
 
 def _boundaries(case_doc: dict, flow: FlowConditions) -> tuple[dict[str, str], str]:

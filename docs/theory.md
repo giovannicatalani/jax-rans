@@ -71,3 +71,9 @@ O-grids and C-grids, Vinokur spacing along the surface and geometric growth
 off it. Or read from Plot3D or CGNS (HDF5), with block interfaces found from
 coincident faces and boundary patches named from the file or from geometric
 rules. Every grid passes a quality report before it runs.
+
+Blocks that do not meet node to node may overlap: cells inside a body or
+covered by a finer grid are cut out, and two layers of cells round what is
+solved are interpolated from the other grid, multilinearly in primitive
+variables, inside the residual. This is second-order but not conservative at
+the overlap. See [Overset grids](overset.md).

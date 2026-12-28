@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Overset grids, 2D and 3D** ([docs/overset.md](docs/overset.md)): grids that
+  overlap instead of meeting node to node. A side with the new condition
+  `overset` ends inside another grid; the solver cuts the holes, interpolates
+  two layers of cells inside the residual and refuses a grid with cells it
+  cannot serve. `domain.grid` `overset_elements` builds a high-lift section
+  that way (`background_spacing`), so a flap moves without a new grid; in 3D
+  several grids may describe one skin (a wing, a fuselage and their collar).
+  `volume.cgns` gains `Status` on such grids. Still being validated.
+- **The canvas of a 3D grid of several blocks is rounded up to a multiple of 4**
+  along the index split over GPUs, so `--devices 2` and `4` always fit. Results
+  agree to round-off.
 - **A per-cell CFL, `implicit.local_cfl` (off by default).** A cell whose
   update hits `max_relative_update` gets its own CFL, cut by `cfl_cutback`
   and grown back by `cfl_growth`; the rest of the grid keeps the global one.

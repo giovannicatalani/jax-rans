@@ -40,6 +40,7 @@ case directory.
 | `c_grid` | generated C-grid round one airfoil (sharp or blunt trailing edge) | [your own airfoil](own-airfoil.md) |
 | `o_grid` | generated O-grid round one airfoil | [your own airfoil](own-airfoil.md) |
 | `multi_element` | generated grid round a slat, main element and flap | [multi-element airfoil](multi-element.md) |
+| `overset_elements` | the same section as overlapping grids: a layer per element over a background | [overset grids](overset.md) |
 | `file` | Plot3D or CGNS file, any number of blocks, 2D or 3D | [a 3D wing](wing-3d.md) |
 
 For a generated grid, `wall_spacing` (the first-cell height, in chords) sets

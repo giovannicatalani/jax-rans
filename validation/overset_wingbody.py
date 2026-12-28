@@ -29,6 +29,7 @@ from jaxrans.io.cgns import mesh_families, mesh_zones, write_cgns  # noqa: E402
 from jaxrans.mesh.block import Grid  # noqa: E402
 from jaxrans.mesh.block3d import SIDES_3D, InterfaceRect, box_sides  # noqa: E402
 from jaxrans.mesh.overset import describe  # noqa: E402
+from jaxrans.mesh.plot3d import read_plot3d_3d  # noqa: E402
 
 CHORD, AREA, MOMENT_CENTRE = 275.80, 297360.0, (1325.90, 0.0, 177.95)
 NAMES = ("body", "nose", "wing", "collar", "tip", "box_near", "box_inner", "box_outer")
@@ -37,21 +38,6 @@ SYMMETRY = {"body": ("j_min", "j_max", "i_max"), "nose": ("j_min",), "box_near":
             "box_inner": ("j_min",), "box_outer": ("j_min",)}
 CLOSED = ("wing", "collar")
 """Grids whose ``i`` lines go once round and meet themselves."""
-
-
-def read_plot3d(path: Path) -> list[np.ndarray]:
-    """Node arrays ``(3, ni, nj, nk)`` of a big-endian file with iblank."""
-    with open(path, "rb") as f:
-        def record() -> bytes:
-            n = int(np.fromfile(f, ">i4", 1)[0])
-            data = f.read(n)
-            if len(data) != n or int(np.fromfile(f, ">i4", 1)[0]) != n:
-                raise ValueError(f"{path}: not a big-endian PLOT3D file")
-            return data
-        zones = int(np.frombuffer(record(), ">i4")[0])
-        shapes = np.frombuffer(record(), ">i4").reshape(zones, 3)
-        return [np.frombuffer(record(), ">f8", 3 * int(np.prod(s))).astype(np.float64)
-                .reshape(3, *s[::-1]).transpose(0, 3, 2, 1) for s in shapes]
 
 
 def strides(words: list[str]) -> dict[str, tuple[int, int, int]]:
@@ -83,7 +69,7 @@ def blocks(path: Path, steps: dict[str, tuple[int, int, int]], reach: float | No
     """The grids with every ``steps``-th node; ``reach``: the near box instead
     by ``nodes_near``; ``depth``: the boxes in pieces of at most so many cells
     along ``k`` (a shallower canvas, less memory)."""
-    out, zones = [], read_plot3d(path)
+    out, zones = [], read_plot3d_3d(path)
     for name, x in zip(NAMES, zones, strict=True):
         if name == "box_near" and reach is not None:
             x = x[(slice(None), *np.ix_(*nodes_near(x / CHORD, zones[0], reach)))] / CHORD

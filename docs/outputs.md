@@ -104,6 +104,7 @@ All values are at cell centres.
 | `NuTildeRatio` | SA variable over the freestream kinematic viscosity, `nu~ / nu_inf` (SA only) |
 | `ViscosityEddyRatio` | eddy viscosity over laminar viscosity, `mu_t / mu` (SA only) |
 | `WallDistance` | distance to the nearest wall (viscous only) |
+| `Status` | 1 solved, -1 interpolated, 0 cut out ([overset grids](overset.md) only) |
 | `Res_Density`, `Res_MomentumX`, ... | what is left of each equation: the cell's net flux |
 
 The residual fields show where the solution is not yet converged. When the

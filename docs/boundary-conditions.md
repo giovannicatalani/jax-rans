@@ -23,6 +23,7 @@ default for its name (table below), so most cases need no
 | `symmetry` | mirror plane | the root plane of a half wing | `symmetry` |
 | `inflow_total` | freestream total pressure and total temperature, in the freestream direction | the inlet of a duct or tunnel | `inflow` |
 | `outflow_static` | freestream static pressure | the outlet of a duct or tunnel | `outflow` |
+| `overset` | nothing: the two outer layers of cells are interpolated from the grid that overlaps them | the outer side of a grid that ends inside another ([overset grids](overset.md)) | `overset` |
 
 **The far field and its distance.** A `far_field` patch may add
 `"model": "point_vortex"`: the freestream plus the compressible vortex of the
@@ -51,6 +52,7 @@ number in the grid's plane.
 | `o_grid` | `wall` (the airfoil), `farfield` (the outer circle) |
 | `c_grid` | `wall` (the airfoil, and a blunt trailing edge's base), `farfield` (the outer C and the outflow plane) |
 | `multi_element` | `wall` (every element), `farfield` |
+| `overset_elements` | `wall` (every element), `overset` (each layer's outer side), `farfield` |
 
 Faces shared by two blocks, or by two parts of one block (the wake cut of a
 C-grid, the seam of an O-grid, every block-to-block face of a multi-block
@@ -81,7 +83,7 @@ sides, and you never declare them.
 ## Your own patch names
 
 Any name works, as long as the case gives it a condition. Names other than
-`wall`, `farfield`, `symmetry`, `inflow` and `outflow` have no default, so
+`wall`, `farfield`, `symmetry`, `inflow`, `outflow` and `overset` have no default, so
 they must appear in `boundary_conditions`. For example, an airfoil in a 2D
 wind-tunnel grid (Plot3D, test section from x = -5 to 10, walls at y = +-1),
 with inviscid tunnel walls:

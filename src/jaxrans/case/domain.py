@@ -158,15 +158,18 @@ def _file(spec: GridSpec, base: Path, dtype) -> Mesh:
 
 
 def _multi_element(spec: GridSpec, base: Path, dtype) -> Mesh:
-    elements, settings = spec.placed_elements(base), spec.settings()
-    raw = overset_elements(elements, settings) if spec.grid == "overset_elements" else multi_element(elements, settings)[0]
-    mesh, _ = assemble(raw, dtype=dtype, source=spec.describe())
-    return mesh
+    raw, _ = multi_element(spec.placed_elements(base), spec.settings())
+    return assemble(raw, dtype=dtype, source=spec.describe())[0]
+
+
+def _overset_elements(spec: GridSpec, base: Path, dtype) -> Mesh:
+    raw = overset_elements(spec.placed_elements(base), spec.settings())
+    return assemble(raw, dtype=dtype, source=spec.describe())[0]
 
 
 GRIDS: dict[str, Callable[[GridSpec, Path, object], Mesh]] = {
     "o_grid": _generated, "c_grid": _generated, "file": _file, "multi_element": _multi_element,
-    "overset_elements": _multi_element,
+    "overset_elements": _overset_elements,
 }
 """Grid sources by ``domain.grid``."""
 

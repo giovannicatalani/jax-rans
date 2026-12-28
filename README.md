@@ -63,7 +63,8 @@ How to rerun them, with their sources: [validation/](validation/README.md).
 - **Grids**: generated O- and C-grids round any airfoil from its coordinate
   file; generated slat-main-flap sections; any point-matched multi-block
   Plot3D or CGNS grid, 2D or 3D, with interfaces and patches found from the
-  geometry.
+  geometry; overlapping (overset) grids, their holes cut automatically
+  ([how](docs/overset.md)), still being validated.
 - **Solvers**: pseudo-transient Newton-Krylov with line-implicit
   preconditioning, or explicit Runge-Kutta; grid sequencing; polars and Mach
   sweeps batched on the GPU, each point continued from the last
